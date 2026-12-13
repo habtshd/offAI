@@ -8,7 +8,6 @@ import 'default_model_config.dart';
 import 'default_model_downloader.dart';
 import 'file_model_catalog_store.dart';
 import 'local_model.dart';
-import 'model_catalog.dart';
 
 /// Installs (or reuses) the verified default model and loads it into llama.cpp.
 class DefaultModelSetupService {
