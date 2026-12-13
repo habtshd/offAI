@@ -6,7 +6,7 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, and dedicated worker-isolate lifecycle are in place. Phase 2E adds a dependency-free local model catalogue with JSON serialization, chat/embedding separation, and selected-model tracking. Android native compilation and device execution have not yet been verified. Token generation is not implemented, and the chat interface does not send messages to a cloud service or simulate AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, and dedicated worker-isolate lifecycle are in place. The model catalogue supports JSON serialization, chat/embedding separation, persistent file storage, and importing GGUF files from readable filesystem paths into managed storage. Android native compilation and device execution have not yet been verified. Token generation is not implemented, and the chat interface does not send messages to a cloud service or simulate AI responses.
 
 ## Planned architecture
 
@@ -15,44 +15,8 @@ The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapp
 - **Native inference:** llama.cpp through a stable C ABI and Dart FFI.
 - **Background execution:** a dedicated Dart isolate owns native handles and serializes model lifecycle operations.
 - **Local model catalogue:** records GGUF paths and metadata separately from model weights.
-- **Local model files:** quantized GGUF models stored on the device.
+- **Local model files:** quantized GGUF models stored in app-managed device storage.
 - **Local storage:** planned persistence for conversations, catalogue entries, and app settings.
-
-## Current structure
-
-~~~text
-lib/
-├── app/
-│   └── offai_app.dart
-├── core/
-│   ├── engine/
-│   │   ├── ai_engine.dart
-│   │   └── native_ai_engine.dart
-│   └── models/
-│       ├── ai_message.dart
-│       ├── local_model.dart
-│       └── model_catalog.dart
-├── features/
-│   └── chat/
-│       └── presentation/
-│           └── chat_page.dart
-└── main.dart
-native/
-├── CMakeLists.txt
-├── include/
-│   └── offai_native.h
-└── src/
-    └── offai_native.cpp
-scripts/
-└── build_android_native.ps1
-docs/
-├── android-native-build.md
-├── dart-ffi.md
-└── model-catalog.md
-test/
-├── model_catalog_test.dart
-└── widget_test.dart
-~~~
 
 ## Run locally
 
@@ -81,8 +45,8 @@ flutter create --platforms=android .
 7. Add a local GGUF model catalogue and persistence.
 8. Implement prompt tokenization, evaluation, streaming generation, and cancellation.
 9. Measure memory use, generation speed, battery impact, and stability on real devices.
-10. Add model import / selection UI and persistent local chat history.
+10. Add Android document-picker integration, model management UI, and persistent local chat history.
 
 ## Important
 
-Model weights are not stored in this repository. Large model files should be downloaded and managed separately on the device. File size alone does not determine whether a model fits in memory; runtime buffers and context also consume RAM.
+Model weights are not stored in this repository. Importing a model creates a managed copy and therefore requires additional free storage approximately equal to the model file size. File size alone does not determine whether a model fits in memory; runtime buffers and context also consume RAM.

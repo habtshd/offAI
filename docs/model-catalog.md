@@ -1,40 +1,45 @@
-# OffAI model catalogue
+# OffAI model catalogue and local storage
 
-Phase 2E introduces a dependency-free model catalogue. It records metadata and
-local paths; it does not move model weights, inspect GGUF tensor metadata, or
-load a model into llama.cpp.
+OffAI's model catalogue records metadata and paths; model weights are stored
+separately from the catalogue JSON.
 
-## Recorded metadata
+## Catalogue metadata
 
-Each model entry stores a stable app ID, display name, local GGUF path, file
-size in bytes, model kind (chat or embedding), and optional architecture,
+Each model entry stores a stable app ID, display name, local GGUF file path,
+file size in bytes, model kind (chat or embedding), and optional architecture,
 parameter count, quantization, context length, and registration timestamp.
 
-The catalogue exposes separate chat and embedding lists. This prevents an
-embedding model such as Nomic Embed from being offered as a normal chat model.
+Chat and embedding models are exposed separately so an embedding model such as
+Nomic Embed is not presented as a normal chat-generation model.
 
-## Persistence format
+## Persistent catalogue
 
-The catalogue serializes its entries, selected model ID, and schema version.
-The schema is versioned (currently version 1), allowing a future migration
-instead of silently misreading older saved data.
+FileModelCatalogStore reads and writes the versioned catalogue JSON. Its caller
+supplies an app-private file path, keeping platform directory lookup outside
+the domain layer. Missing catalogue files produce an empty catalogue;
+malformed or unsupported JSON is reported rather than silently discarded.
 
-The catalogue is currently an in-memory domain component. A later phase will
-connect it to persistent app storage and an Android document picker / Storage
-Access Framework flow.
+The store writes a temporary file beside the target and renames it into place.
+The app should use an app-private directory and should not store the catalogue
+inside a user-selected removable location.
 
-## Android storage distinction
+## GGUF import
 
-LM Studio's model library on a Windows PC is not automatically visible to an
-Android app. To use a model on the phone, the user must transfer the GGUF file
-to the phone and grant OffAI access to it. The future Android importer must
-retain a usable URI or copy the file into OffAI-managed storage; a temporary
-picker path must not be assumed to remain valid forever.
+LocalModelImporter validates the .gguf extension and source existence, copies
+the file into a managed model directory, checks the copied byte count, and
+registers its metadata. If registration fails, the copied file is removed.
+Existing filenames are preserved where possible; collisions receive a suffix.
 
-## Memory safety
+The importer currently accepts a readable filesystem path. Android's Storage
+Access Framework picker integration is a separate platform step: Android
+document providers may return content URIs rather than filesystem paths. The
+future Android adapter must read from the selected URI and copy its stream into
+the managed directory. Do not convert a content URI into a guessed path.
 
-A GGUF file's disk size is not its full runtime memory requirement. The
-inference context, KV cache, compute buffers, native runtime, and Android
-itself also use memory. The catalogue therefore does not mark a model as
-phone-compatible based only on file size. Device-aware admission checks will
-be added alongside runtime measurements and model metadata inspection.
+## Storage and memory
+
+Model files can be several gigabytes, so importing requires enough free disk
+space for a second copy. The source file is not deleted. File size alone does
+not determine runtime RAM use: inference context, KV cache, compute buffers,
+and Android itself also consume memory. Compatibility checks must use runtime
+measurements and device memory, not file size alone.
