@@ -6,13 +6,14 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, and initial Dart FFI wrapper are in place. A PowerShell build script now configures the native Android target and packages its shared library into the Flutter Android project's JNI library directory. Token generation is not implemented, and native compilation/device execution have not yet been verified. The current chat interface does not send messages to a cloud service or simulate AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, and dedicated worker-isolate lifecycle are in place. The worker keeps native pointers private and runs model loading/unloading away from the Flutter UI isolate. Android native compilation and device execution have not yet been verified. Token generation is not implemented, and the chat interface does not send messages to a cloud service or simulate AI responses.
 
 ## Planned architecture
 
 - **Flutter / Dart:** application UI, chat experience, settings, and model management.
 - **AI engine interface:** a runtime-independent contract between the app and inference implementation.
 - **Native inference:** llama.cpp through a stable C ABI and Dart FFI.
+- **Background execution:** a dedicated Dart isolate owns native handles and serializes model lifecycle operations.
 - **Local model files:** quantized GGUF models stored on the device.
 - **Local storage:** planned persistence for conversations and app settings.
 
@@ -42,7 +43,8 @@ native/
 scripts/
 └── build_android_native.ps1
 docs/
-└── android-native-build.md
+├── android-native-build.md
+└── dart-ffi.md
 test/
 └── widget_test.dart
 ~~~
@@ -70,9 +72,10 @@ flutter create --platforms=android .
 3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.
 4. Add the Dart FFI bridge for native model lifecycle.
 5. Automate Android native build and package the ARM64 shared library.
-6. Move model operations off the UI isolate and implement token streaming.
-7. Measure memory use, generation speed, battery impact, and stability on real devices.
-8. Add model management and persistent local chat history.
+6. Move native model lifecycle operations off the UI isolate.
+7. Implement prompt tokenization, evaluation, streaming generation, and cancellation.
+8. Measure memory use, generation speed, battery impact, and stability on real devices.
+9. Add model management and persistent local chat history.
 
 ## Important
 
