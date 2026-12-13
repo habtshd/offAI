@@ -6,7 +6,7 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. OffAI's default model is now selected and configured as Qwen3 1.7B Q4_K_M. Its GGUF downloader streams to app-managed storage and verifies the exact byte count and SHA-256 before accepting the file. First-launch setup is not yet wired into the app. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. OffAI's default model is now selected and configured as Qwen3 1.7B Q4_K_M. Its first-launch setup now checks the native runtime, downloads the model into app-private storage when needed, verifies its size and SHA-256, persists the model catalogue, and loads the model with a 2,048-token context target. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.
 
 ## Planned architecture
 
@@ -45,7 +45,7 @@ flutter create --platforms=android .
 7. Add a local GGUF model catalogue and persistence.
 8. Configure verified automatic delivery of the default Qwen3 model.
 9. Implement prompt tokenization, evaluation, streaming generation, and cancellation.
-10. Integrate first-launch model setup, model status/progress UI, and persistent local chat history.
+10. Add persistent local chat history.
 11. Measure memory use, generation speed, battery impact, and stability on real devices.
 
 ## Important

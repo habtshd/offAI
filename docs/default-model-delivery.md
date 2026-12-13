@@ -34,15 +34,21 @@ prevents an altered file from being accepted, even if that branch changes.
 A changed upstream artifact will fail verification and must be reviewed
 before updating the manifest.
 
-The caller must register the returned file in `ModelCatalog` and persist
-the catalogue only after download succeeds.
+`DefaultModelSetupService` now owns the complete startup sequence: it opens the
+native runtime first (so a missing packaged library does not trigger a large
+download), checks the existing model by streaming its SHA-256, downloads only
+when the file is absent or invalid, registers and selects it in the catalogue,
+persists the catalogue, and loads it with a 2,048-token context target.
+
+The setup page displays download progress and a retry action. A verified model
+is retained if native model loading fails, so retrying does not download it again.
 
 ## Current milestone boundary
 
-The model artifact and verified downloader are configured, but first-launch
-setup is not yet wired into the app. Android app-private storage path
-selection, download progress UI, retry/resume behavior, low-storage handling,
-and automatic model loading remain integration tasks. The first setup
+First-launch setup is wired into the Flutter app. The download is not yet
+resumable, and there is no dedicated low-storage preflight. Android app-private
+storage uses the path-provider plugin. The native shared library must still be
+built and packaged for the target Android ABI before setup can proceed. The first setup
 requires internet; after successful installation, inference is intended to
 run offline.
 

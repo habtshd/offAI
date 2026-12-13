@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage({super.key, this.modelLoaded = false});
+
+  final bool modelLoaded;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -130,9 +132,10 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                   const SizedBox(height: 30),
                   _ModelStatusCard(
-                    title: 'No model loaded',
-                    description:
-                        'The chat interface is ready. Connect the local inference runtime to start generating responses.',
+                    title: widget.modelLoaded ? 'Model loaded' : 'No model loaded',
+                    description: widget.modelLoaded
+                        ? 'Qwen3 1.7B is loaded locally. Text generation is the next development phase.'
+                        : 'The chat interface is ready. Connect the local inference runtime to start generating responses.',
                   ),
                   const SizedBox(height: 28),
                   Text(

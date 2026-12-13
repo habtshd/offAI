@@ -79,7 +79,7 @@ class NativeAiEngine implements AiEngine {
     });
   }
 
-  Future<void> _request(String operation, [String? path]) {
+  Future<void> _request(String operation, [String? path, int? contextLength]) {
     if (_disposed) {
       return Future<void>.error(
         StateError('The OffAI native engine has already been disposed.'),
@@ -92,6 +92,7 @@ class NativeAiEngine implements AiEngine {
       'id': id,
       'operation': operation,
       if (path != null) 'path': path,
+      if (contextLength != null) 'contextLength': contextLength,
     });
     return completer.future;
   }
@@ -100,11 +101,14 @@ class NativeAiEngine implements AiEngine {
   bool get isLoaded => _loaded;
 
   @override
-  Future<void> loadModel(String modelPath) async {
+  Future<void> loadModel(String modelPath, {int contextLength = 512}) async {
     if (modelPath.trim().isEmpty) {
       throw ArgumentError.value(modelPath, 'modelPath', 'Path cannot be empty.');
     }
-    await _request('load', modelPath);
+    if (contextLength < 128) {
+      throw ArgumentError.value(contextLength, 'contextLength');
+    }
+    await _request('load', modelPath, contextLength);
     _loaded = true;
   }
 
@@ -199,7 +203,11 @@ void _nativeEngineWorker(SendPort mainPort) {
             }
             final nativePath = path.toNativeUtf8(allocator: malloc);
             try {
-              final result = load(engine!, nativePath, 512, 2);
+              final contextLength = message['contextLength'];
+              if (contextLength is! int || contextLength < 128) {
+                throw ArgumentError('A valid context length is required.');
+              }
+              final result = load(engine!, nativePath, contextLength, 2);
               if (result != 0) {
                 final error = getError(engine!);
                 throw StateError(
