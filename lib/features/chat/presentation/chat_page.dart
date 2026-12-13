@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../core/engine/ai_engine.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key, this.modelLoaded = false});
+  const ChatPage({super.key, this.modelLoaded = false, this.engine});
 
   final bool modelLoaded;
+  final AiEngine? engine;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -12,6 +14,8 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocusNode = FocusNode();
+  final List<Map<String, String>> _messages = [];
+  bool _generating = false;
 
   static const List<String> _suggestions = [
     'Explain quantization simply',
@@ -33,21 +37,38 @@ class _ChatPageState extends State<ChatPage> {
     _messageFocusNode.requestFocus();
   }
 
-  void _sendMessage() {
-    if (_messageController.text.trim().isEmpty) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.modelLoaded
-                ? 'The model is loaded, but text generation is not implemented yet. Your message has not been sent.'
-                : 'The local AI runtime is not connected yet. Your message has not been sent.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
+  Future<void> _sendMessage() async {
+    final message = _messageController.text.trim();
+    if (message.isEmpty || _generating) return;
+    if (widget.engine == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The local AI engine is not connected.')),
       );
+      return;
+    }
+    setState(() {
+      _messages.add({'role': 'user', 'content': message});
+      _messageController.clear();
+      _generating = true;
+    });
+    final prompt = '<|im_start|>user\\n$message<|im_end|>\\n'
+        '<|im_start|>assistant\\n';
+    try {
+      final response = StringBuffer();
+      await for (final chunk in widget.engine!.generate(prompt, maxTokens: 256)) {
+        response.write(chunk);
+      }
+      if (!mounted) return;
+      setState(() {
+        _messages.add({'role': 'assistant', 'content': response.isEmpty
+            ? '(No text was generated.)' : response.toString()});
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _messages.add({'role': 'assistant', 'content': 'Generation error: $error'}));
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
   }
 
   @override
@@ -134,11 +155,26 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                   const SizedBox(height: 30),
                   _ModelStatusCard(
-                    title: widget.modelLoaded ? 'Model loaded' : 'No model loaded',
-                    description: widget.modelLoaded
-                        ? 'Qwen3 1.7B is loaded locally. Text generation is the next development phase.'
-                        : 'The chat interface is ready. Connect the local inference runtime to start generating responses.',
+                    title: widget.engine?.isLoaded == true || widget.modelLoaded
+                        ? 'Model loaded' : 'No model loaded',
+                    description: widget.engine?.isLoaded == true
+                        ? 'Qwen3 1.7B is running locally on this device.'
+                        : 'The chat interface is ready for a local model.',
                   ),
+                  const SizedBox(height: 18),
+                  ..._messages.map((message) => _MessageBubble(
+                    text: message['content']!,
+                    isUser: message['role'] == 'user',
+                  )),
+                  if (_generating)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Row(children: [
+                        SizedBox(width: 16, height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                        SizedBox(width: 10), Text('OffAI is thinking…'),
+                      ]),
+                    ),
                   const SizedBox(height: 28),
                   Text(
                     'TRY ASKING',
@@ -165,9 +201,36 @@ class _ChatPageState extends State<ChatPage> {
               controller: _messageController,
               focusNode: _messageFocusNode,
               onSend: _sendMessage,
+              isGenerating: _generating,
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({required this.text, required this.isUser});
+  final String text;
+  final bool isUser;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 620),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+        decoration: BoxDecoration(
+          color: isUser ? colors.primaryContainer : colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(17),
+        ),
+        child: SelectableText(text, style: TextStyle(
+          color: isUser ? colors.onPrimaryContainer : colors.onSurface,
+          height: 1.45,
+        )),
       ),
     );
   }
@@ -298,11 +361,13 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onSend,
+    required this.isGenerating,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
+  final bool isGenerating;
 
   @override
   Widget build(BuildContext context) {
@@ -336,9 +401,11 @@ class _Composer extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              onPressed: onSend,
+              onPressed: isGenerating ? null : onSend,
               tooltip: 'Send message',
-              icon: const Icon(Icons.arrow_upward_rounded),
+              icon: isGenerating ? const SizedBox(width: 18, height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.arrow_upward_rounded),
             ),
           ],
         ),
