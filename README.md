@@ -51,3 +51,9 @@ flutter create --platforms=android .
 ## Important
 
 OffAI should install its default model automatically; users should not have to manually import it. First-launch model delivery needs internet. Once the model is installed, inference is intended to run offline. Model file size alone does not determine whether it fits in memory; runtime buffers and context also consume RAM.
+
+
+### Running OffAI
+
+- **Android:** run `flutter run -d <android-device-id>` to use the native model setup flow. The native llama.cpp library must be built and packaged first.
+- **Chrome/Web:** run `flutter run -d chrome` for a UI-only preview. Browser builds do not load GGUF files or execute llama.cpp because Dart FFI is unavailable on Flutter Web.
