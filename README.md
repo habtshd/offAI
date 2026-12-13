@@ -10,7 +10,7 @@ Recent user and assistant turns are included in each Qwen3 prompt. The prompt bu
 
 ## Project status
 
-The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Qwen3 1.7B Q4_K_M setup flow are in place. The native adapter now contains greedy token generation, and chat prompts include a bounded window of recent conversation turns. The generation stream currently returns one completed response rather than live token updates. Android native compilation and physical-device inference have not been verified.
+The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Qwen3 1.7B Q4_K_M setup flow are in place. The native adapter now contains greedy token generation, and chat prompts include a bounded window of recent conversation turns. The native C ABI now emits token-byte callbacks, Dart decodes them as a UTF-8 stream across the worker-isolate boundary, and the chat bubble updates as text arrives. This streaming implementation has not yet been compiled against llama.cpp or verified on a physical Android device.
 
 ## Planned architecture
 
@@ -48,9 +48,10 @@ flutter create --platforms=android .
 6. Move native model lifecycle operations off the UI isolate.
 7. Add a local GGUF model catalogue and persistence.
 8. Configure verified automatic delivery of the default Qwen3 model.
-9. Implement prompt tokenization, evaluation, streaming generation, and cancellation.
-10. Add persistent local chat history.
-11. Measure memory use, generation speed, battery impact, and stability on real devices.
+9. Implement prompt tokenization, evaluation, and incremental token streaming.
+10. Add generation cancellation and stop controls.
+11. Add persistent local chat history.
+12. Measure memory use, generation speed, battery impact, and stability on real devices.
 
 ## Important
 

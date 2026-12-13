@@ -13,6 +13,8 @@ extern "C" {
 #endif
 
 typedef struct OffAiEngine OffAiEngine;
+typedef void (*offai_token_callback)(const char* bytes, int32_t length,
+                                     void* user_data);
 
 OFFAI_API OffAiEngine* offai_create(void);
 OFFAI_API void offai_destroy(OffAiEngine* engine);
@@ -25,6 +27,10 @@ OFFAI_API const char* offai_get_last_error(const OffAiEngine* engine);
 OFFAI_API int32_t offai_generate(
     OffAiEngine* engine, const char* prompt, int32_t max_tokens,
     char* output_buffer, int32_t output_capacity);
+OFFAI_API int32_t offai_generate_stream(
+    OffAiEngine* engine, const char* prompt, int32_t max_tokens,
+    char* output_buffer, int32_t output_capacity,
+    offai_token_callback callback, void* user_data);
 
 #ifdef __cplusplus
 }

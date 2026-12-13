@@ -8,12 +8,14 @@ pointers; no native pointer crosses an isolate boundary.
 
 - Open and close the native engine.
 - Load and unload a GGUF model.
-- Generate a response from a prompt using llama.cpp greedy sampling.
-- Return the completed UTF-8 response to the Flutter isolate.
+- Generate text incrementally through a native token callback.
+- Copy token bytes across the isolate boundary and decode UTF-8 as a stream.
+- Update the chat assistant bubble as text arrives.
 
-The current generate() stream emits one completed response chunk. It is not
-incremental token streaming yet. The native generation call runs on the worker
-isolate, so it does not block Flutter's UI isolate.
+The native callback is synchronous on the worker isolate. It copies each token
+piece before returning to C++; the UI isolate receives copied byte chunks.
+`Utf8Decoder` joins token fragments safely, including
+multi-byte UTF-8 characters that may span token boundaries.
 
 ## Prompt format
 
@@ -26,15 +28,13 @@ Your prompt
 <|im_start|>assistant
 ~~~
 
-Conversation history, model-specific template discovery, stop controls,
-streaming callbacks, and sampling settings are future work.
-
 ## Current limitations
 
-- Native generation currently uses greedy sampling and a maximum of 1024
-  generated tokens per request.
-- The native layer clears the KV cache before each request. Multi-turn memory
-  is not implemented.
+- Generation uses greedy sampling and a maximum of 1024 generated tokens.
+- There is no stop/cancel operation yet. Cancelling a Dart subscription stops
+  delivery to that listener but does not interrupt native inference.
+- The native layer clears the KV cache before each request; the app supplies
+  recent conversation turns again as prompt text.
 - The current prompt is rejected if it does not fit the model context.
 - Only Android arm64-v8a is targeted by the native build script.
 - The native C++ API has not yet been compiled against an installed llama.cpp

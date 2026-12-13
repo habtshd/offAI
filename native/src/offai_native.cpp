@@ -52,8 +52,9 @@ int32_t offai_load_model(OffAiEngine* engine, const char* model_path,
   engine->model = model; engine->context = context;
   return 0;
 }
-int32_t offai_generate(OffAiEngine* engine, const char* prompt,
-                       int32_t max_tokens, char* output, int32_t capacity) {
+int32_t offai_generate_stream(OffAiEngine* engine, const char* prompt,
+                              int32_t max_tokens, char* output, int32_t capacity,
+                              offai_token_callback callback, void* user_data) {
   if (output && capacity > 0) output[0] = '\0';
   if (!engine || !engine->model || !engine->context) return -1;
   engine->last_error.clear();
@@ -113,6 +114,7 @@ int32_t offai_generate(OffAiEngine* engine, const char* prompt,
       }
       std::memcpy(output + written, piece, static_cast<size_t>(size));
       written += size; output[written] = '\0';
+      if (callback) callback(piece, size, user_data);
     }
     batch.n_tokens = 1; batch.token[0] = token;
     batch.pos[0] = n + i; batch.n_seq_id[0] = 1;
@@ -124,6 +126,11 @@ int32_t offai_generate(OffAiEngine* engine, const char* prompt,
   llama_sampler_free(sampler);
   llama_batch_free(batch);
   return status < 0 ? -1 : written;
+}
+int32_t offai_generate(OffAiEngine* engine, const char* prompt,
+                       int32_t max_tokens, char* output, int32_t capacity) {
+  return offai_generate_stream(engine, prompt, max_tokens, output, capacity,
+                               nullptr, nullptr);
 }
 void offai_unload_model(OffAiEngine* engine) {
   if (!engine) return;

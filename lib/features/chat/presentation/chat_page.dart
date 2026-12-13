@@ -47,25 +47,35 @@ class _ChatPageState extends State<ChatPage> {
       );
       return;
     }
+
     setState(() {
       _messages.add({'role': 'user', 'content': message});
+      _messages.add({'role': 'assistant', 'content': ''});
       _messageController.clear();
       _generating = true;
     });
+
     final prompt = ChatPromptBuilder.build(_messages);
+    final response = StringBuffer();
     try {
-      final response = StringBuffer();
       await for (final chunk in widget.engine!.generate(prompt, maxTokens: 256)) {
         response.write(chunk);
+        if (!mounted) return;
+        setState(() {
+          _messages.last['content'] = response.toString();
+        });
       }
       if (!mounted) return;
-      setState(() {
-        _messages.add({'role': 'assistant', 'content': response.isEmpty
-            ? '(No text was generated.)' : response.toString()});
-      });
+      if (response.isEmpty) {
+        setState(() => _messages.last['content'] = '(No text was generated.)');
+      }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _messages.add({'role': 'assistant', 'content': 'Generation error: $error'}));
+      setState(() {
+        _messages.last['content'] = response.isEmpty
+            ? 'Generation error: $error'
+            : '$response$error';
+      });
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -94,10 +104,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             const SizedBox(width: 11),
-            const Text(
-              'OffAI',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
+            const Text('OffAI', style: TextStyle(fontWeight: FontWeight.w700)),
           ],
         ),
         actions: [
@@ -111,10 +118,7 @@ class _ChatPageState extends State<ChatPage> {
           Padding(
             padding: const EdgeInsets.only(right: 18),
             child: Center(
-              child: _StatusPill(
-                label: 'Offline',
-                color: colors.tertiary,
-              ),
+              child: _StatusPill(label: 'Offline', color: colors.tertiary),
             ),
           ),
         ],
@@ -135,11 +139,7 @@ class _ChatPageState extends State<ChatPage> {
                         color: colors.primaryContainer.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(25),
                       ),
-                      child: Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 37,
-                        color: colors.primary,
-                      ),
+                      child: Icon(Icons.auto_awesome_rounded, size: 37, color: colors.primary),
                     ),
                   ),
                   const SizedBox(height: 25),
@@ -147,18 +147,16 @@ class _ChatPageState extends State<ChatPage> {
                     'Your AI. On your device.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                        ),
+                      fontWeight: FontWeight.w700, letterSpacing: -0.5,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     'Private, local AI is the goal. Your conversations will stay on your phone.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.5,
-                        ),
+                      color: colors.onSurfaceVariant, height: 1.5,
+                    ),
                   ),
                   const SizedBox(height: 30),
                   _ModelStatusCard(
@@ -173,7 +171,7 @@ class _ChatPageState extends State<ChatPage> {
                     text: message['content']!,
                     isUser: message['role'] == 'user',
                   )),
-                  if (_generating)
+                  if (_generating && _messages.lastOrNull?['content'] == '')
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Row(children: [
@@ -186,21 +184,17 @@ class _ChatPageState extends State<ChatPage> {
                   Text(
                     'TRY ASKING',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  ..._suggestions.map(
-                    (suggestion) => Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: _SuggestionTile(
-                        text: suggestion,
-                        onTap: () => _useSuggestion(suggestion),
-                      ),
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700, letterSpacing: 1.2,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  ..._suggestions.map((suggestion) => Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: _SuggestionTile(
+                      text: suggestion, onTap: () => _useSuggestion(suggestion),
+                    ),
+                  )),
                 ],
               ),
             ),
@@ -245,10 +239,8 @@ class _MessageBubble extends StatelessWidget {
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.label, required this.color});
-
   final String label;
   final Color color;
-
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
@@ -258,43 +250,26 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 7, height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 7),
+          Text(label, style: TextStyle(
+            color: color, fontSize: 12, fontWeight: FontWeight.w600,
+          )),
+        ]),
       ),
     );
   }
 }
 
 class _ModelStatusCard extends StatelessWidget {
-  const _ModelStatusCard({
-    required this.title,
-    required this.description,
-  });
-
+  const _ModelStatusCard({required this.title, required this.description});
   final String title;
   final String description;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -302,43 +277,31 @@ class _ModelStatusCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.memory_rounded, color: colors.onSurfaceVariant),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 5),
-                Text(
-                  description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        height: 1.45,
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.memory_rounded, color: colors.onSurfaceVariant),
+        const SizedBox(width: 13),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 5),
+            Text(description, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant, height: 1.45,
+            )),
+          ],
+        )),
+      ]),
     );
   }
 }
 
 class _SuggestionTile extends StatelessWidget {
   const _SuggestionTile({required this.text, required this.onTap});
-
   final String text;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
     return Material(
       color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(14),
@@ -347,16 +310,12 @@ class _SuggestionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-          child: Row(
-            children: [
-              Icon(Icons.arrow_outward_rounded,
-                  size: 17, color: colors.onSurfaceVariant),
-              const SizedBox(width: 11),
-              Expanded(child: Text(text)),
-              Icon(Icons.add_rounded,
-                  size: 18, color: colors.onSurfaceVariant),
-            ],
-          ),
+          child: Row(children: [
+            Icon(Icons.arrow_outward_rounded, size: 17, color: colors.onSurfaceVariant),
+            const SizedBox(width: 11),
+            Expanded(child: Text(text)),
+            Icon(Icons.add_rounded, size: 18, color: colors.onSurfaceVariant),
+          ]),
         ),
       ),
     );
@@ -365,21 +324,16 @@ class _SuggestionTile extends StatelessWidget {
 
 class _Composer extends StatelessWidget {
   const _Composer({
-    required this.controller,
-    required this.focusNode,
-    required this.onSend,
-    required this.isGenerating,
+    required this.controller, required this.focusNode,
+    required this.onSend, required this.isGenerating,
   });
-
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
   final bool isGenerating;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       child: Container(
@@ -389,33 +343,25 @@ class _Composer extends StatelessWidget {
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                minLines: 1,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Message OffAI...',
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
-              ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: TextField(
+            controller: controller, focusNode: focusNode,
+            minLines: 1, maxLines: 5,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              hintText: 'Message OffAI...', border: InputBorder.none, isDense: true,
             ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: isGenerating ? null : onSend,
-              tooltip: 'Send message',
-              icon: isGenerating ? const SizedBox(width: 18, height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.arrow_upward_rounded),
-            ),
-          ],
-        ),
+          )),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            onPressed: isGenerating ? null : onSend,
+            tooltip: 'Send message',
+            icon: isGenerating
+                ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.arrow_upward_rounded),
+          ),
+        ]),
       ),
     );
   }

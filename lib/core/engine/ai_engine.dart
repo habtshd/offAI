@@ -2,7 +2,7 @@
 abstract interface class AiEngine {
   bool get isLoaded;
   Future<void> loadModel(String modelPath, {int contextLength = 512});
-  /// Emits one completed response. Incremental token streaming is future work.
+  /// Emits decoded text as it is generated, rather than waiting for completion.
   Stream<String> generate(String prompt, {int maxTokens = 256});
   Future<void> unloadModel();
 }
