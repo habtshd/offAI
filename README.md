@@ -6,7 +6,7 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter application foundation and first chat interface are in place. The local inference runtime is **not integrated yet**. The current interface does not send messages to a cloud service or simulate AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, and initial Dart FFI wrapper are in place. The native library is not yet packaged into an Android build, and token generation is not implemented. The current chat interface does not send messages to a cloud service or simulate AI responses.
 
 ## Planned architecture
 
