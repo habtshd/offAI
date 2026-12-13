@@ -4,6 +4,10 @@
 
 OffAI aims to make useful general-purpose AI available directly on mobile devices, with an emphasis on efficient local inference and a balanced experience on resource-constrained Android phones.
 
+## Conversation context
+
+Recent user and assistant turns are included in each Qwen3 prompt. The prompt builder limits history by message count and character budget to reduce context overflow. Character count only approximates token usage; the native engine still validates the actual context window.
+
 ## Project status
 
 The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. OffAI's default model is now selected and configured as Qwen3 1.7B Q4_K_M. Its first-launch setup now checks the native runtime, downloads the model into app-private storage when needed, verifies its size and SHA-256, persists the model catalogue, and loads the model with a 2,048-token context target. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.

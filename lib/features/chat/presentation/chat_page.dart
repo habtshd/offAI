@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/engine/ai_engine.dart';
+import '../application/chat_prompt_builder.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key, this.modelLoaded = false, this.engine});
@@ -51,8 +52,7 @@ class _ChatPageState extends State<ChatPage> {
       _messageController.clear();
       _generating = true;
     });
-    final prompt = '<|im_start|>user\n$message<|im_end|>\n'
-        '<|im_start|>assistant\n';
+    final prompt = ChatPromptBuilder.build(_messages);
     try {
       final response = StringBuffer();
       await for (final chunk in widget.engine!.generate(prompt, maxTokens: 256)) {
@@ -101,6 +101,13 @@ class _ChatPageState extends State<ChatPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Clear conversation',
+            onPressed: _generating || _messages.isEmpty
+                ? null
+                : () => setState(_messages.clear),
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 18),
             child: Center(
