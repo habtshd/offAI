@@ -56,7 +56,7 @@ flutter create --platforms=android .
 
 1. Establish and run the Flutter application foundation.
 2. Build and test the chat experience.
-3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.
+3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.\n4. Add the Dart FFI bridge for native model lifecycle.
 4. Load a GGUF model from Android device storage.
 5. Implement token streaming and background inference.
 6. Measure memory use, generation speed, battery impact, and stability on real devices.
