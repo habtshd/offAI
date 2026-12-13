@@ -90,7 +90,7 @@ class _ModelSetupPageState extends State<ModelSetupPage> {
     final progress = _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null;
 
     if (_engine != null) {
-      return ChatPage(modelLoaded: true, engine: _engine);
+      return const ChatPage(modelLoaded: true);
     }
 
     return Scaffold(
