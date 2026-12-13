@@ -34,6 +34,37 @@ class LocalModel {
 
   bool get hasGgufExtension => filePath.toLowerCase().endsWith('.gguf');
 
+  /// Compares model metadata by value, so JSON-restored models can be compared
+  /// with the original model instances in tests and collections.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LocalModel &&
+          id == other.id &&
+          name == other.name &&
+          filePath == other.filePath &&
+          fileSizeBytes == other.fileSizeBytes &&
+          kind == other.kind &&
+          architecture == other.architecture &&
+          parameterCount == other.parameterCount &&
+          quantization == other.quantization &&
+          contextLength == other.contextLength &&
+          addedAt == other.addedAt;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        name,
+        filePath,
+        fileSizeBytes,
+        kind,
+        architecture,
+        parameterCount,
+        quantization,
+        contextLength,
+        addedAt,
+      );
+
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
