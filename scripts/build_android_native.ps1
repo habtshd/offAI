@@ -9,24 +9,56 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $NativeSource = Join-Path $RepoRoot "native"
 $LlamaSource = Join-Path $NativeSource "llama.cpp"
 $AndroidJniLibs = Join-Path $RepoRoot "android/app/src/main/jniLibs/$Abi"
+$LlamaCommit = (Get-Content (Join-Path $NativeSource "LLAMA_CPP_VERSION") -Raw).Trim()
+
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "Git is required to fetch the pinned llama.cpp source."
+}
+if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+    throw "CMake is not installed or not on PATH."
+}
 
 $Ndk = $env:ANDROID_NDK
 if (-not $Ndk) { $Ndk = $env:ANDROID_NDK_HOME }
 if (-not $Ndk) {
     throw "Set ANDROID_NDK or ANDROID_NDK_HOME to your installed Android NDK directory."
 }
-
 $Toolchain = Join-Path $Ndk "build/cmake/android.toolchain.cmake"
 if (-not (Test-Path $Toolchain)) { throw "Android NDK toolchain not found: $Toolchain" }
-if (-not (Test-Path (Join-Path $LlamaSource "CMakeLists.txt"))) {
-    throw "llama.cpp is missing. Run: git clone https://github.com/ggml-org/llama.cpp native/llama.cpp"
-}
-if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) { throw "CMake is not installed or not on PATH." }
 if (-not (Test-Path (Join-Path $RepoRoot "android/app"))) {
     throw "Flutter Android project is missing. From the repo root run: flutter create --platforms=android ."
 }
 if ($Abi -ne "arm64-v8a") {
     throw "Only arm64-v8a is currently supported and documented by OffAI."
+}
+
+# Always build against the reviewed, pinned llama.cpp revision.
+if (-not (Test-Path (Join-Path $LlamaSource ".git"))) {
+    if (Test-Path $LlamaSource) {
+        throw "native/llama.cpp exists but is not a Git checkout. Move it aside before building."
+    }
+    git clone https://github.com/ggml-org/llama.cpp $LlamaSource
+    if ($LASTEXITCODE -ne 0) { throw "Could not clone llama.cpp." }
+}
+
+$Remote = git -C $LlamaSource remote get-url origin
+if ($LASTEXITCODE -ne 0 -or $Remote -notmatch "ggml-org/llama.cpp") {
+    throw "native/llama.cpp origin must point to https://github.com/ggml-org/llama.cpp."
+}
+$Changes = git -C $LlamaSource status --porcelain
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect the llama.cpp checkout." }
+if ($Changes) {
+    throw "native/llama.cpp has local changes. Commit or stash them before switching to the pinned revision."
+}
+
+git -C $LlamaSource fetch --depth 1 origin $LlamaCommit
+if ($LASTEXITCODE -ne 0) { throw "Could not fetch pinned llama.cpp revision $LlamaCommit." }
+git -C $LlamaSource checkout --detach $LlamaCommit
+if ($LASTEXITCODE -ne 0) { throw "Could not check out pinned llama.cpp revision $LlamaCommit." }
+
+$ActualCommit = (git -C $LlamaSource rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $ActualCommit -ne $LlamaCommit) {
+    throw "llama.cpp revision mismatch. Expected $LlamaCommit; got $ActualCommit."
 }
 
 $BuildDir = Join-Path $RepoRoot "build/native-android/$Abi"
@@ -44,4 +76,5 @@ $Destination = Join-Path $AndroidJniLibs "liboffai_native.so"
 Copy-Item -Path $Library.FullName -Destination $Destination -Force
 
 Write-Host "Packaged native library: $Destination"
+Write-Host "llama.cpp revision: $ActualCommit"
 Write-Host "This step does not verify runtime loading or token generation."
