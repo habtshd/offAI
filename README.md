@@ -24,7 +24,8 @@ lib/
 │   └── offai_app.dart
 ├── core/
 │   ├── engine/
-│   │   └── ai_engine.dart
+│   │   ├── ai_engine.dart
+│   │   └── native_ai_engine.dart
 │   └── models/
 │       └── ai_message.dart
 ├── features/
@@ -56,11 +57,12 @@ flutter create --platforms=android .
 
 1. Establish and run the Flutter application foundation.
 2. Build and test the chat experience.
-3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.\n4. Add the Dart FFI bridge for native model lifecycle.
-4. Load a GGUF model from Android device storage.
-5. Implement token streaming and background inference.
-6. Measure memory use, generation speed, battery impact, and stability on real devices.
-7. Add model management and persistent local chat history.
+3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.
+4. Add the Dart FFI bridge for native model lifecycle.
+5. Package the native library into the Android application and load a GGUF model.
+6. Implement token streaming and background inference.
+7. Measure memory use, generation speed, battery impact, and stability on real devices.
+8. Add model management and persistent local chat history.
 
 ## Important
 
