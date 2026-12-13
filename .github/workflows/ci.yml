@@ -63,5 +63,8 @@ jobs:
           -DLLAMA_OPENSSL=OFF
           -DBUILD_SHARED_LIBS=OFF
 
-      - name: Compile native adapter
+      - name: Compile native adapter and smoke test
         run: cmake --build build/native --parallel 2
+
+      - name: Run native lifecycle smoke tests
+        run: ctest --test-dir build/native --output-on-failure
