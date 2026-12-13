@@ -20,25 +20,21 @@ for GGUF files or manually import a model.
 `DefaultModelDownloader` streams model bytes directly to an app-managed
 temporary `.part` file. If a previous download was interrupted, it requests
 the remaining bytes using HTTP Range, validates the server's Content-Range,
-and appends only the missing portion. If the server ignores Range and sends a
-full response, the downloader safely restarts the temporary file.
+and appends only the missing portion. The final file is promoted only after
+exact size and SHA-256 verification.
 
-The final file is promoted to its GGUF name only after the exact expected byte
-count and SHA-256 checksum match. A network interruption preserves the partial
-file for the next retry. A wrong-size or checksum-invalid file is not
-registered as an installed model.
+Before a new or resumed download, OffAI asks the native runtime for available
+storage at the app's model directory. The preflight subtracts bytes already
+saved in the partial file and reserves an additional 512 MiB safety margin.
+If the check cannot be performed or space is insufficient, setup stops before
+starting the network transfer and explains what the user needs to do.
 
-`DefaultModelSetupService` opens the native runtime first, checks for an
-already verified model, downloads only if needed, registers it in the model
-catalogue, and loads it into llama.cpp. The setup page displays progress and
-provides retry behavior.
-
-The production model URL must use HTTPS. HTTP is accepted only for loopback
-addresses in automated downloader tests.
+The native storage query uses the platform filesystem API: `statvfs` on
+Android/Linux and `GetDiskFreeSpaceEx` on Windows. It reports available
+bytes to the calling app where supported.
 
 ## Remaining device work
 
-The download is resumable, but there is not yet a dedicated free-storage
-preflight. The native library must be built and packaged for the target
-Android ABI before setup can proceed. Actual memory use and inference speed
-must be measured on physical devices.
+The storage check is a preflight, not a guarantee: other apps can consume
+space after the check, and Android storage policies can vary by device. The
+native library must still be packaged and tested on physical Android devices.

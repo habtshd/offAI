@@ -11,7 +11,7 @@ class NativeAiEngine implements AiEngine {
   final Isolate _isolate;
   final SendPort _commands;
   final ReceivePort _responses;
-  final Map<int, Completer<void>> _pending = {};
+  final Map<int, Completer<void>> _pending = {};\n  final Map<int, Completer<int>> _pendingStorage = {};
   final Map<int, StreamController<List<int>>> _pendingStreams = {};
   int _nextRequestId = 0;
   bool _loaded = false;
@@ -48,7 +48,7 @@ class NativeAiEngine implements AiEngine {
       if (message is! Map || message['id'] is! int) return;
       final id = message['id'] as int;
 
-      if (message['chunk'] is List<int>) {
+      if (message['storageBytes'] is int) {\n        final completer = _pendingStorage.remove(id);\n        if (completer != null && !completer.isCompleted) {\n          completer.complete(message['storageBytes'] as int);\n        }\n        return;\n      }\n\n      if (message['chunk'] is List<int>) {
         final controller = _pendingStreams[id];
         if (controller != null && !controller.isClosed) {
           controller.add(List<int>.from(message['chunk'] as List<int>));
@@ -68,7 +68,7 @@ class NativeAiEngine implements AiEngine {
         return;
       }
 
-      final completer = _pending.remove(id);
+      final storageCompleter = _pendingStorage.remove(id);\n      if (storageCompleter != null && !storageCompleter.isCompleted) {\n        storageCompleter.completeError(StateError(message['error']?.toString() ?? 'Storage check failed.'));\n        return;\n      }\n      final completer = _pending.remove(id);
       if (completer == null || completer.isCompleted) return;
       if (message['ok'] == true) completer.complete();
       else completer.completeError(StateError(message['error']?.toString() ?? 'Native worker failed.'));
@@ -122,7 +122,7 @@ class NativeAiEngine implements AiEngine {
   }
 
   @override
-  Future<void> unloadModel() async { await _request('unload'); _loaded = false; }
+  Future<int> getAvailableStorageBytes(String path) async {\n    if (_disposed) throw StateError('The engine has been disposed.');\n    final id = _nextRequestId++;\n    final completer = Completer<int>();\n    _pendingStorage[id] = completer;\n    _commands.send({'id': id, 'operation': 'storage', 'path': path});\n    return completer.future;\n  }\n\n  Future<void> unloadModel() async { await _request('unload'); _loaded = false; }
 
   Future<void> dispose() async {
     if (_disposed) return;
@@ -138,12 +138,12 @@ class NativeAiEngine implements AiEngine {
           controller.close();
         }
       }
-      _pending.clear(); _pendingStreams.clear();
+      for (final completer in _pendingStorage.values) {\n        if (!completer.isCompleted) completer.completeError(StateError('Native worker stopped.'));\n      }\n      _pending.clear(); _pendingStorage.clear(); _pendingStreams.clear();
     }
   }
 }
 
-typedef _CreateNative = Pointer<Opaque> Function();
+typedef _StorageNative = Int64 Function(Pointer<Utf8>);\ntypedef _StorageDart = int Function(Pointer<Utf8>);\ntypedef _CreateNative = Pointer<Opaque> Function();
 typedef _CreateDart = Pointer<Opaque> Function();
 typedef _DestroyNative = Void Function(Pointer<Opaque>);
 typedef _DestroyDart = void Function(Pointer<Opaque>);
@@ -167,7 +167,7 @@ void _nativeEngineWorker(SendPort mainPort) {
   try {
     final lib = DynamicLibrary.open('liboffai_native.so');
     final create = lib.lookupFunction<_CreateNative, _CreateDart>('offai_create');
-    final destroy = lib.lookupFunction<_DestroyNative, _DestroyDart>('offai_destroy');
+    final destroy = lib.lookupFunction<_DestroyNative, _DestroyDart>('offai_destroy');\n    final getStorage = lib.lookupFunction<_StorageNative, _StorageDart>('offai_get_available_storage_bytes');
     final load = lib.lookupFunction<_LoadNative, _LoadDart>('offai_load_model');
     final generate = lib.lookupFunction<_GenerateStreamNative, _GenerateStreamDart>('offai_generate_stream');
     final unload = lib.lookupFunction<_UnloadNative, _UnloadDart>('offai_unload_model');
@@ -193,7 +193,7 @@ void _nativeEngineWorker(SendPort mainPort) {
             } finally { malloc.free(p); }
             mainPort.send({'id': id, 'ok': true});
             break;
-          case 'generate':
+          case 'storage':\n            final path = message['path'];\n            if (path is! String || path.isEmpty) throw ArgumentError('A valid storage path is required.');\n            final nativePath = path.toNativeUtf8(allocator: malloc);\n            try {\n              mainPort.send({'id': id, 'storageBytes': getStorage(nativePath)});\n            } finally { malloc.free(nativePath); }\n            break;\n          case 'generate':
             final prompt = message['prompt']; final max = message['maxTokens'];
             if (prompt is! String || max is! int) throw ArgumentError('A prompt and token limit are required.');
             final nativePrompt = prompt.toNativeUtf8(allocator: malloc);

@@ -18,6 +18,7 @@ typedef void (*offai_token_callback)(const char* bytes, int32_t length,
 
 OFFAI_API OffAiEngine* offai_create(void);
 OFFAI_API void offai_destroy(OffAiEngine* engine);
+OFFAI_API int64_t offai_get_available_storage_bytes(const char* path);
 OFFAI_API int32_t offai_load_model(
     OffAiEngine* engine, const char* model_path,
     uint32_t context_size, int32_t threads);

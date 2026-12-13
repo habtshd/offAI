@@ -7,6 +7,13 @@
 #include <string>
 #include <vector>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <sys/statvfs.h>
+#endif
+
 struct OffAiEngine {
   llama_model* model = nullptr;
   llama_context* context = nullptr;
@@ -24,6 +31,22 @@ void offai_destroy(OffAiEngine* engine) {
   if (!engine) return;
   release_runtime(engine->context, engine->model);
   delete engine;
+}
+int64_t offai_get_available_storage_bytes(const char* path) {
+  if (!path || !path[0]) return -1;
+#if defined(_WIN32)
+  ULARGE_INTEGER available;
+  if (!GetDiskFreeSpaceExA(path, &available, nullptr, nullptr)) return -1;
+  if (available.QuadPart > static_cast<ULONGLONG>(INT64_MAX)) return INT64_MAX;
+  return static_cast<int64_t>(available.QuadPart);
+#else
+  struct statvfs info {};
+  if (statvfs(path, &info) != 0) return -1;
+  const uint64_t available = static_cast<uint64_t>(info.f_bavail) *
+                             static_cast<uint64_t>(info.f_frsize);
+  if (available > static_cast<uint64_t>(INT64_MAX)) return INT64_MAX;
+  return static_cast<int64_t>(available);
+#endif
 }
 int32_t offai_load_model(OffAiEngine* engine, const char* model_path,
                          uint32_t context_size, int32_t threads) {

@@ -8,14 +8,20 @@ import 'default_model_config.dart';
 import 'default_model_downloader.dart';
 import 'file_model_catalog_store.dart';
 import 'local_model.dart';
+import 'model_storage_preflight.dart';
 
 /// Installs (or reuses) the verified default model and loads it into llama.cpp.
 class DefaultModelSetupService {
+  DefaultModelSetupService({
+    ModelStoragePreflight storagePreflight = const ModelStoragePreflight(),
+  }) : _storagePreflight = storagePreflight;
+
+  final ModelStoragePreflight _storagePreflight;
+
   Future<NativeAiEngine> initialize({
     void Function(int receivedBytes, int totalBytes)? onProgress,
   }) async {
-    // Fail early if the native library is not packaged: do not download 1.2 GB
-    // when this installation cannot load it yet.
+    // Fail early if the native library is not packaged.
     final engine = await NativeAiEngine.open();
     final downloader = DefaultModelDownloader();
     try {
@@ -36,6 +42,19 @@ class DefaultModelSetupService {
         );
       } else {
         if (await modelFile.exists()) await modelFile.delete();
+
+        final partialFile = File('${modelFile.path}.part');
+        final partialBytes =
+            await partialFile.exists() ? await partialFile.length() : 0;
+        final availableBytes =
+            await engine.getAvailableStorageBytes(modelsDirectory.path);
+
+        _storagePreflight.check(
+          availableBytes: availableBytes,
+          modelBytes: offAiDefaultModel.expectedBytes,
+          existingPartialBytes: partialBytes,
+        );
+
         await downloader.download(
           spec: offAiDefaultModel,
           modelsDirectory: modelsDirectory,
