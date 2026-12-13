@@ -90,7 +90,9 @@ class NativeAiEngine implements AiEngine {
     final id = _nextRequestId++;
     late final StreamController<List<int>> controller;
     controller = StreamController<List<int>>(
-      onCancel: () => _pendingStreams.remove(id),
+      onCancel: () {
+        _pendingStreams.remove(id);
+      },
     );
     _pendingStreams[id] = controller;
     _commands.send({'id': id, 'operation': 'generate', 'prompt': prompt, 'maxTokens': maxTokens});
@@ -148,7 +150,6 @@ typedef _DestroyDart = void Function(Pointer<Opaque>);
 typedef _LoadNative = Int32 Function(Pointer<Opaque>, Pointer<Utf8>, Uint32, Int32);
 typedef _LoadDart = int Function(Pointer<Opaque>, Pointer<Utf8>, int, int);
 typedef _TokenCallbackNative = Void Function(Pointer<Uint8>, Int32, Pointer<Void>);
-typedef _TokenCallbackDart = void Function(Pointer<Uint8>, int, Pointer<Void>);
 typedef _GenerateStreamNative = Int32 Function(
     Pointer<Opaque>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32,
     Pointer<NativeFunction<_TokenCallbackNative>>, Pointer<Void>);

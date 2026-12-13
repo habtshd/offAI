@@ -74,7 +74,7 @@ class _ChatPageState extends State<ChatPage> {
       setState(() {
         _messages.last['content'] = response.isEmpty
             ? 'Generation error: $error'
-            : '$response$error';
+            : '${response.toString()}\n\n[Generation error: $error]';
       });
     } finally {
       if (mounted) setState(() => _generating = false);
