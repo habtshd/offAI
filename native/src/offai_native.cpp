@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include <mutex>
 #include <string>
 #include <vector>
 
@@ -14,17 +13,13 @@ struct OffAiEngine {
   std::string last_error;
 };
 namespace {
-std::once_flag backend_init_flag;
 void release_runtime(llama_context*& context, llama_model*& model) {
   if (context) { llama_free(context); context = nullptr; }
   if (model) { llama_model_free(model); model = nullptr; }
 }
 }
 extern "C" {
-OffAiEngine* offai_create(void) {
-  std::call_once(backend_init_flag, [] { llama_backend_init(); });
-  return new (std::nothrow) OffAiEngine();
-}
+OffAiEngine* offai_create(void) { return new (std::nothrow) OffAiEngine(); }
 void offai_destroy(OffAiEngine* engine) {
   if (!engine) return;
   release_runtime(engine->context, engine->model);

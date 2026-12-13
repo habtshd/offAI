@@ -51,8 +51,8 @@ class _ChatPageState extends State<ChatPage> {
       _messageController.clear();
       _generating = true;
     });
-    final prompt = '<|im_start|>user\\n$message<|im_end|>\\n'
-        '<|im_start|>assistant\\n';
+    final prompt = '<|im_start|>user\n$message<|im_end|>\n'
+        '<|im_start|>assistant\n';
     try {
       final response = StringBuffer();
       await for (final chunk in widget.engine!.generate(prompt, maxTokens: 256)) {
