@@ -4,7 +4,7 @@ import 'package:crypto/crypto.dart';
 
 /// Describes the single model OffAI installs automatically on first launch.
 ///
-/// The release manifest should provide a stable HTTPS URL, exact file size,
+/// The release manifest provides a stable HTTPS URL, exact file size,
 /// SHA-256 checksum, and a safe GGUF filename.
 class DefaultModelDownloadSpec {
   const DefaultModelDownloadSpec({
@@ -41,7 +41,10 @@ class DefaultModelDownloadSpec {
       throw ArgumentError('The model URL must be a valid HTTPS URL.');
     }
     if (fileName.isEmpty ||
-        fileName != fileName.split(Platform.pathSeparator).last ||
+        fileName.contains('/') ||
+        fileName.contains('\\') ||
+        fileName == '.' ||
+        fileName == '..' ||
         !fileName.toLowerCase().endsWith('.gguf')) {
       throw ArgumentError('The model filename must be a plain .gguf filename.');
     }
@@ -50,6 +53,12 @@ class DefaultModelDownloadSpec {
     }
     if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256)) {
       throw ArgumentError('A valid SHA-256 checksum is required.');
+    }
+    if (parameterCount != null && parameterCount! <= 0) {
+      throw ArgumentError.value(parameterCount, 'parameterCount');
+    }
+    if (contextLength != null && contextLength! <= 0) {
+      throw ArgumentError.value(contextLength, 'contextLength');
     }
   }
 }

@@ -6,7 +6,7 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. The default-model download foundation now streams a GGUF file into app-managed storage and verifies its exact size and SHA-256 checksum before making it available. A model release URL and checksum have not yet been selected, and first-launch setup is not yet wired into the app. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. OffAI's default model is now selected and configured as Qwen3 1.7B Q4_K_M. Its GGUF downloader streams to app-managed storage and verifies the exact byte count and SHA-256 before accepting the file. First-launch setup is not yet wired into the app. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.
 
 ## Planned architecture
 
@@ -15,7 +15,7 @@ The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapp
 - **Native inference:** llama.cpp through a stable C ABI and Dart FFI.
 - **Background execution:** a dedicated Dart isolate owns native handles and serializes model lifecycle operations.
 - **Local model catalogue:** records GGUF paths and metadata separately from model weights.
-- **Default model delivery:** first-launch download, checksum verification, and app-private storage; no manual model selection for normal users.
+- **Default model delivery:** automatic first-launch download of Qwen3 1.7B Q4_K_M, followed by size and SHA-256 verification.
 - **Local storage:** persistent catalogue entries, conversations, and app settings.
 
 ## Run locally
@@ -43,7 +43,7 @@ flutter create --platforms=android .
 5. Automate Android native build and package the ARM64 shared library.
 6. Move native model lifecycle operations off the UI isolate.
 7. Add a local GGUF model catalogue and persistence.
-8. Add automatic default-model delivery with verified downloads.
+8. Configure verified automatic delivery of the default Qwen3 model.
 9. Implement prompt tokenization, evaluation, streaming generation, and cancellation.
 10. Integrate first-launch model setup, model status/progress UI, and persistent local chat history.
 11. Measure memory use, generation speed, battery impact, and stability on real devices.
