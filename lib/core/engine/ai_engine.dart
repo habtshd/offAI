@@ -4,7 +4,9 @@ abstract interface class AiEngine {
 
   Future<void> loadModel(String modelPath, {int contextLength = 512});
 
-  Stream<String> generate(String prompt);
+  /// Generates one complete response. The stream currently emits one chunk;
+  /// incremental token streaming will be added separately.
+  Stream<String> generate(String prompt, {int maxTokens = 256});
 
   Future<void> unloadModel();
 }
