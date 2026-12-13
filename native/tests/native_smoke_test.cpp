@@ -5,6 +5,8 @@
 
 int main() {
   if (offai_is_model_loaded(nullptr) != 0) return 1;
+  if (offai_get_available_storage_bytes(nullptr) != -1) return 12;
+  if (offai_get_available_storage_bytes(".") < 0) return 11;
   OffAiEngine* engine = offai_create();
   if (!engine) return 2;
   if (offai_is_model_loaded(engine) != 0) return 3;
