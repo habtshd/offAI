@@ -22,6 +22,11 @@ android/key.properties
 models/*
 !models/.gitkeep
 
+# Native dependencies and build outputs
+native/llama.cpp/
+native/build/
+build/native-android/
+
 # OS
 .DS_Store
 Thumbs.db

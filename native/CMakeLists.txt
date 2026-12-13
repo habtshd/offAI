@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.22.1)
+
+project(offai_native LANGUAGES C CXX)
+
+# Keep llama.cpp as a separate dependency rather than copying it into this repo.
+# Clone it into native/llama.cpp before configuring this project.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
+  message(FATAL_ERROR
+    "llama.cpp source not found. Clone https://github.com/ggml-org/llama.cpp "
+    "into native/llama.cpp. See native/README.md.")
+endif()
+
+# Portable Android CPU build. ggml performs runtime CPU feature detection.
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+
+add_subdirectory(llama.cpp EXCLUDE_FROM_ALL)
+
+# OffAI's C ABI adapter and shared library target will be added next.
