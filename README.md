@@ -6,19 +6,19 @@ OffAI aims to make useful general-purpose AI available directly on mobile device
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, and initial Dart FFI wrapper are in place. The native library is not yet packaged into an Android build, and token generation is not implemented. The current chat interface does not send messages to a cloud service or simulate AI responses.
+The Flutter chat interface, native C ABI model-lifecycle adapter, and initial Dart FFI wrapper are in place. A PowerShell build script now configures the native Android target and packages its shared library into the Flutter Android project's JNI library directory. Token generation is not implemented, and native compilation/device execution have not yet been verified. The current chat interface does not send messages to a cloud service or simulate AI responses.
 
 ## Planned architecture
 
 - **Flutter / Dart:** application UI, chat experience, settings, and model management.
 - **AI engine interface:** a runtime-independent contract between the app and inference implementation.
-- **Native inference:** planned integration with llama.cpp through Android native code and Dart FFI.
+- **Native inference:** llama.cpp through a stable C ABI and Dart FFI.
 - **Local model files:** quantized GGUF models stored on the device.
 - **Local storage:** planned persistence for conversations and app settings.
 
 ## Current structure
 
-```text
+~~~text
 lib/
 ├── app/
 │   └── offai_app.dart
@@ -33,25 +33,35 @@ lib/
 │       └── presentation/
 │           └── chat_page.dart
 └── main.dart
+native/
+├── CMakeLists.txt
+├── include/
+│   └── offai_native.h
+└── src/
+    └── offai_native.cpp
+scripts/
+└── build_android_native.ps1
+docs/
+└── android-native-build.md
 test/
 └── widget_test.dart
-```
+~~~
 
 ## Run locally
 
 Install Flutter and the Android SDK, then run:
 
-```bash
+~~~powershell
 flutter pub get
 flutter test
 flutter run
-```
+~~~
 
-To generate the Android platform project files if they are not present in your local checkout:
+If the Android platform project is not present in your local checkout, generate it once:
 
-```bash
+~~~powershell
 flutter create --platforms=android .
-```
+~~~
 
 ## Development roadmap
 
@@ -59,8 +69,8 @@ flutter create --platforms=android .
 2. Build and test the chat experience.
 3. Build llama.cpp for Android and add the OffAI native C ABI model lifecycle adapter.
 4. Add the Dart FFI bridge for native model lifecycle.
-5. Package the native library into the Android application and load a GGUF model.
-6. Implement token streaming and background inference.
+5. Automate Android native build and package the ARM64 shared library.
+6. Move model operations off the UI isolate and implement token streaming.
 7. Measure memory use, generation speed, battery impact, and stability on real devices.
 8. Add model management and persistent local chat history.
 
