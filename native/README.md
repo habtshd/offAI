@@ -36,8 +36,15 @@ Build:
 cmake --build build/native-android --config Release --parallel
 ```
 
-This builds the upstream native library. It does not yet connect model loading
-or token generation to Flutter.
+This builds the upstream native library and the `offai_native` shared library.
+
+The adapter currently supports engine creation/destruction, GGUF model loading,
+context initialization, model unloading, loaded-state checks, and per-engine
+error messages. Token generation and Dart FFI are not implemented yet.
+
+The exported C ABI is declared in `native/include/offai_native.h`. Keep this
+interface independent of llama.cpp types so the Dart side does not depend on
+upstream C++ headers.
 
 ## Integration sequence
 
