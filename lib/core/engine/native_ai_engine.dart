@@ -110,9 +110,13 @@ class NativeAiEngine implements AiEngine {
       }
       final completer = _pending.remove(id);
       if (completer == null || completer.isCompleted) return;
-      if (message['ok'] == true) completer.complete();
-      else completer.completeError(StateError(message['error']?.toString() ?? 'Native worker failed.'));
-    });
+      if (message['ok'] == true) {
+        completer.complete();
+      } else {
+        completer.completeError(
+          StateError(message['error']?.toString() ?? 'Native worker failed.'),
+        );
+      }
   }
 
   Future<void> _request(String operation, [String? path, int? contextLength]) {
