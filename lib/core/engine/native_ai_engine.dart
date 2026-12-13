@@ -1,123 +1,117 @@
+import 'dart:async';
 import 'dart:ffi';
-import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
 import 'ai_engine.dart';
 
-typedef _CreateNative = Pointer<Opaque> Function();
-typedef _CreateDart = Pointer<Opaque> Function();
-
-typedef _DestroyNative = Void Function(Pointer<Opaque>);
-typedef _DestroyDart = void Function(Pointer<Opaque>);
-
-typedef _LoadModelNative = Int32 Function(
-  Pointer<Opaque>,
-  Pointer<Utf8>,
-  Uint32,
-  Int32,
-);
-typedef _LoadModelDart = int Function(
-  Pointer<Opaque>,
-  Pointer<Utf8>,
-  int,
-  int,
-);
-
-typedef _UnloadNative = Void Function(Pointer<Opaque>);
-typedef _UnloadDart = void Function(Pointer<Opaque>);
-
-typedef _IsLoadedNative = Int32 Function(Pointer<Opaque>);
-typedef _IsLoadedDart = int Function(Pointer<Opaque>);
-
-typedef _GetErrorNative = Pointer<Utf8> Function(Pointer<Opaque>);
-typedef _GetErrorDart = Pointer<Utf8> Function(Pointer<Opaque>);
-
-/// llama.cpp engine accessed through OffAI's stable C ABI.
+/// Runs native model lifecycle calls on a dedicated isolate.
 ///
-/// This first FFI milestone covers native engine and model lifecycle only.
-/// Token generation will be added after the native generation API is ready.
+/// The native handle stays inside the worker isolate, so GGUF loading and
+/// unloading do not block Flutter's UI isolate.
 class NativeAiEngine implements AiEngine {
-  NativeAiEngine._(DynamicLibrary library)
-      : _create = library.lookupFunction<_CreateNative, _CreateDart>(
-          'offai_create',
-        ),
-        _destroy = library.lookupFunction<_DestroyNative, _DestroyDart>(
-          'offai_destroy',
-        ),
-        _loadModel = library.lookupFunction<_LoadModelNative, _LoadModelDart>(
-          'offai_load_model',
-        ),
-        _unload = library.lookupFunction<_UnloadNative, _UnloadDart>(
-          'offai_unload_model',
-        ),
-        _isLoaded = library.lookupFunction<_IsLoadedNative, _IsLoadedDart>(
-          'offai_is_model_loaded',
-        ),
-        _getError = library.lookupFunction<_GetErrorNative, _GetErrorDart>(
-          'offai_get_last_error',
-        ) {
-    _handle = _create();
-    if (_handle == nullptr) {
-      throw StateError('Could not create the OffAI native engine.');
-    }
-  }
+  NativeAiEngine._(this._isolate, this._commands, this._responses);
 
-  factory NativeAiEngine.open() {
-    if (!Platform.isAndroid) {
-      throw UnsupportedError('The native OffAI engine currently targets Android.');
-    }
-
-    return NativeAiEngine._(DynamicLibrary.open('liboffai_native.so'));
-  }
-
-  final _CreateDart _create;
-  final _DestroyDart _destroy;
-  final _LoadModelDart _loadModel;
-  final _UnloadDart _unload;
-  final _IsLoadedDart _isLoaded;
-  final _GetErrorDart _getError;
-
-  late final Pointer<Opaque> _handle;
+  final Isolate _isolate;
+  final SendPort _commands;
+  final ReceivePort _responses;
+  final Map<int, Completer<void>> _pending = {};
+  int _nextRequestId = 0;
+  bool _loaded = false;
   bool _disposed = false;
 
-  void _ensureNotDisposed() {
-    if (_disposed) {
-      throw StateError('The OffAI native engine has already been disposed.');
+  static Future<NativeAiEngine> open() async {
+    final responses = ReceivePort();
+    final ready = Completer<SendPort>();
+    late final StreamSubscription<Object?> subscription;
+
+    subscription = responses.listen((message) {
+      if (message is Map && message['startupError'] is String) {
+        if (!ready.isCompleted) {
+          ready.completeError(StateError(message['startupError'] as String));
+        }
+      } else if (message is SendPort && !ready.isCompleted) {
+        ready.complete(message);
+      }
+    });
+
+    Isolate? isolate;
+    try {
+      isolate = await Isolate.spawn<SendPort>(
+        _nativeEngineWorker,
+        responses.sendPort,
+        errorsAreFatal: true,
+      );
+      final commands = await ready.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException(
+          'The native inference worker did not start.',
+        ),
+      );
+      await subscription.cancel();
+      final engine = NativeAiEngine._(isolate, commands, responses);
+      engine._listenForResponses();
+      return engine;
+    } catch (_) {
+      await subscription.cancel();
+      responses.close();
+      isolate?.kill(priority: Isolate.immediate);
+      rethrow;
     }
+  }
+
+  void _listenForResponses() {
+    _responses.listen((message) {
+      if (message is! Map) return;
+      final id = message['id'];
+      if (id is! int) return;
+      final completer = _pending.remove(id);
+      if (completer == null || completer.isCompleted) return;
+
+      if (message['ok'] == true) {
+        completer.complete();
+      } else {
+        completer.completeError(
+          StateError(message['error']?.toString() ?? 'Native worker failed.'),
+        );
+      }
+    });
+  }
+
+  Future<void> _request(String operation, [String? path]) {
+    if (_disposed) {
+      return Future<void>.error(
+        StateError('The OffAI native engine has already been disposed.'),
+      );
+    }
+    final id = _nextRequestId++;
+    final completer = Completer<void>();
+    _pending[id] = completer;
+    _commands.send({
+      'id': id,
+      'operation': operation,
+      if (path != null) 'path': path,
+    });
+    return completer.future;
   }
 
   @override
-  bool get isLoaded {
-    _ensureNotDisposed();
-    return _isLoaded(_handle) == 1;
-  }
+  bool get isLoaded => _loaded;
 
   @override
   Future<void> loadModel(String modelPath) async {
-    _ensureNotDisposed();
-
     if (modelPath.trim().isEmpty) {
       throw ArgumentError.value(modelPath, 'modelPath', 'Path cannot be empty.');
     }
-
-    final nativePath = modelPath.toNativeUtf8(allocator: malloc);
-    try {
-      final result = _loadModel(_handle, nativePath, 512, 2);
-      if (result != 0) {
-        throw StateError(_readLastError());
-      }
-    } finally {
-      malloc.free(nativePath);
-    }
+    await _request('load', modelPath);
+    _loaded = true;
   }
 
   @override
   Stream<String> generate(String prompt) async* {
-    _ensureNotDisposed();
-    if (!isLoaded) {
-      throw StateError('Load a GGUF model before generating a response.');
-    }
+    if (_disposed) throw StateError('The engine has been disposed.');
+    if (!_loaded) throw StateError('Load a GGUF model before generating.');
     throw UnsupportedError(
       'Token generation is not available in this FFI milestone yet.',
     );
@@ -125,20 +119,120 @@ class NativeAiEngine implements AiEngine {
 
   @override
   Future<void> unloadModel() async {
-    _ensureNotDisposed();
-    _unload(_handle);
+    await _request('unload');
+    _loaded = false;
   }
 
-  /// Releases the native handle. Call this when the engine is no longer used.
-  void dispose() {
+  /// Releases native resources and stops the worker isolate.
+  Future<void> dispose() async {
     if (_disposed) return;
-    _destroy(_handle);
-    _disposed = true;
+    try {
+      await _request('dispose');
+    } finally {
+      _disposed = true;
+      _responses.close();
+      _isolate.kill(priority: Isolate.immediate);
+      for (final completer in _pending.values) {
+        if (!completer.isCompleted) {
+          completer.completeError(StateError('Native worker stopped.'));
+        }
+      }
+      _pending.clear();
+    }
   }
+}
 
-  String _readLastError() {
-    final errorPointer = _getError(_handle);
-    if (errorPointer == nullptr) return 'Unknown native inference error.';
-    return errorPointer.toDartString();
+typedef _CreateNative = Pointer<Opaque> Function();
+typedef _CreateDart = Pointer<Opaque> Function();
+typedef _DestroyNative = Void Function(Pointer<Opaque>);
+typedef _DestroyDart = void Function(Pointer<Opaque>);
+typedef _LoadNative = Int32 Function(
+  Pointer<Opaque>, Pointer<Utf8>, Uint32, Int32);
+typedef _LoadDart = int Function(
+  Pointer<Opaque>, Pointer<Utf8>, int, int);
+typedef _UnloadNative = Void Function(Pointer<Opaque>);
+typedef _UnloadDart = void Function(Pointer<Opaque>);
+typedef _ErrorNative = Pointer<Utf8> Function(Pointer<Opaque>);
+typedef _ErrorDart = Pointer<Utf8> Function(Pointer<Opaque>);
+
+void _nativeEngineWorker(SendPort mainPort) {
+  final commands = ReceivePort();
+  DynamicLibrary? library;
+  Pointer<Opaque>? engine;
+
+  try {
+    library = DynamicLibrary.open('liboffai_native.so');
+    final create = library.lookupFunction<_CreateNative, _CreateDart>(
+      'offai_create',
+    );
+    final destroy = library.lookupFunction<_DestroyNative, _DestroyDart>(
+      'offai_destroy',
+    );
+    final load = library.lookupFunction<_LoadNative, _LoadDart>(
+      'offai_load_model',
+    );
+    final unload = library.lookupFunction<_UnloadNative, _UnloadDart>(
+      'offai_unload_model',
+    );
+    final getError = library.lookupFunction<_ErrorNative, _ErrorDart>(
+      'offai_get_last_error',
+    );
+
+    engine = create();
+    if (engine == nullptr) {
+      throw StateError('Could not create the OffAI native engine.');
+    }
+
+    mainPort.send(commands.sendPort);
+    commands.listen((message) {
+      if (message is! Map) return;
+      final id = message['id'];
+      final operation = message['operation'];
+      if (id is! int || operation is! String) return;
+
+      try {
+        switch (operation) {
+          case 'load':
+            final path = message['path'];
+            if (path is! String || path.isEmpty) {
+              throw ArgumentError('A non-empty model path is required.');
+            }
+            final nativePath = path.toNativeUtf8(allocator: malloc);
+            try {
+              final result = load(engine!, nativePath, 512, 2);
+              if (result != 0) {
+                final error = getError(engine!);
+                throw StateError(
+                  error == nullptr
+                      ? 'Native model loading failed.'
+                      : error.toDartString(),
+                );
+              }
+            } finally {
+              malloc.free(nativePath);
+            }
+            mainPort.send({'id': id, 'ok': true});
+            break;
+          case 'unload':
+            unload(engine!);
+            mainPort.send({'id': id, 'ok': true});
+            break;
+          case 'dispose':
+            unload(engine!);
+            destroy(engine!);
+            engine = null;
+            mainPort.send({'id': id, 'ok': true});
+            commands.close();
+            break;
+          default:
+            throw UnsupportedError('Unknown operation: $operation');
+        }
+      } catch (error) {
+        mainPort.send({'id': id, 'ok': false, 'error': error.toString()});
+      }
+    });
+  } catch (error) {
+    mainPort.send({'startupError': error.toString()});
+    commands.close();
   }
 }
