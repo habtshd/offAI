@@ -1,54 +1,339 @@
 import 'package:flutter/material.dart';
 
-class ChatPage extends StatelessWidget {
+class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
   @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final TextEditingController _messageController = TextEditingController();
+  final FocusNode _messageFocusNode = FocusNode();
+
+  static const List<String> _suggestions = [
+    'Explain quantization simply',
+    'Help me write code',
+    'Summarize a topic',
+  ];
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _messageFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _useSuggestion(String suggestion) {
+    _messageController
+      ..text = suggestion
+      ..selection = TextSelection.collapsed(offset: suggestion.length);
+    _messageFocusNode.requestFocus();
+  }
+
+  void _sendMessage() {
+    if (_messageController.text.trim().isEmpty) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The local AI runtime is not connected yet. Your message has not been sent.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('OffAI'),
-        centerTitle: false,
+        titleSpacing: 20,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                Icons.memory_rounded,
+                color: colors.onPrimaryContainer,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 11),
+            const Text(
+              'OffAI',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 18),
+            child: Center(
+              child: _StatusPill(
+                label: 'Offline',
+                color: colors.tertiary,
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            const Expanded(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.memory_rounded, size: 52),
-                      SizedBox(height: 16),
-                      Text(
-                        'Your AI. On your device.',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                        ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 34, 22, 24),
+                children: [
+                  const SizedBox(height: 28),
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(25),
                       ),
-                      SizedBox(height: 8),
-                      Text(
-                        'The local inference engine will be connected in the next milestone.',
-                        textAlign: TextAlign.center,
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 37,
+                        color: colors.primary,
                       ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(height: 25),
+                  Text(
+                    'Your AI. On your device.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                        ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Private, local AI is the goal. Your conversations will stay on your phone.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                  ),
+                  const SizedBox(height: 30),
+                  _ModelStatusCard(
+                    title: 'No model loaded',
+                    description:
+                        'The chat interface is ready. Connect the local inference runtime to start generating responses.',
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    'TRY ASKING',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                  ..._suggestions.map(
+                    (suggestion) => Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: _SuggestionTile(
+                        text: suggestion,
+                        onTap: () => _useSuggestion(suggestion),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _Composer(
+              controller: _messageController,
+              focusNode: _messageFocusNode,
+              onSend: _sendMessage,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModelStatusCard extends StatelessWidget {
+  const _ModelStatusCard({
+    required this.title,
+    required this.description,
+  });
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.memory_rounded, color: colors.onSurfaceVariant),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SuggestionTile extends StatelessWidget {
+  const _SuggestionTile({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: Row(
+            children: [
+              Icon(Icons.arrow_outward_rounded,
+                  size: 17, color: colors.onSurfaceVariant),
+              const SizedBox(width: 11),
+              Expanded(child: Text(text)),
+              Icon(Icons.add_rounded,
+                  size: 18, color: colors.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.focusNode,
+    required this.onSend,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(15, 7, 7, 7),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                minLines: 1,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Message OffAI...',
+                  border: InputBorder.none,
+                  isDense: true,
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: TextField(
-                enabled: false,
-                decoration: InputDecoration(
-                  hintText: 'Chat will be available when a model is loaded',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.send_rounded),
-                ),
-              ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: onSend,
+              tooltip: 'Send message',
+              icon: const Icon(Icons.arrow_upward_rounded),
             ),
           ],
         ),
