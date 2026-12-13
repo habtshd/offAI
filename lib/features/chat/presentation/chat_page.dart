@@ -171,7 +171,7 @@ class _ChatPageState extends State<ChatPage> {
                     text: message['content']!,
                     isUser: message['role'] == 'user',
                   )),
-                  if (_generating && _messages.lastOrNull?['content'] == '')
+                  if (_generating && _messages.isNotEmpty && _messages.last['content']!.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Row(children: [
