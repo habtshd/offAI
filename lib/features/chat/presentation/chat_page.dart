@@ -39,9 +39,11 @@ class _ChatPageState extends State<ChatPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'The local AI runtime is not connected yet. Your message has not been sent.',
+            widget.modelLoaded
+                ? 'The model is loaded, but text generation is not implemented yet. Your message has not been sent.'
+                : 'The local AI runtime is not connected yet. Your message has not been sent.',
           ),
           behavior: SnackBarBehavior.floating,
         ),

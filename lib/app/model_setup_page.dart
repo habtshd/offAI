@@ -50,9 +50,7 @@ class _ModelSetupPageState extends State<ModelSetupPage> {
           setState(() {
             _received = received;
             _total = total;
-            _status = received == total
-                ? 'Model verified. Loading into memory…'
-                : 'Downloading the AI model…';
+            _status = 'Installing the AI model…';
           });
         },
       );
