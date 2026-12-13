@@ -7,10 +7,16 @@ import 'package:ffi/ffi.dart';
 import 'ai_engine.dart';
 
 class NativeAiEngine implements AiEngine {
-  NativeAiEngine._(this._isolate, this._commands, this._responses);
+  NativeAiEngine._(
+    this._isolate,
+    this._commands,
+    this._responses,
+    this._responseSubscription,
+  );
   final Isolate _isolate;
   final SendPort _commands;
   final ReceivePort _responses;
+  final StreamSubscription<Object?> _responseSubscription;
   final Map<int, Completer<void>> _pending = {};
   final Map<int, Completer<int>> _pendingStorage = {};
   final Map<int, StreamController<List<int>>> _pendingStreams = {};
@@ -21,31 +27,51 @@ class NativeAiEngine implements AiEngine {
   static Future<NativeAiEngine> open() async {
     final responses = ReceivePort();
     final ready = Completer<SendPort>();
-    late final StreamSubscription<Object?> subscription;
-    subscription = responses.listen((message) {
+    NativeAiEngine? engine;
+    final subscription = responses.listen((message) {
       if (message is Map && message['startupError'] is String) {
-        if (!ready.isCompleted) ready.completeError(StateError(message['startupError'] as String));
-      } else if (message is SendPort && !ready.isCompleted) {
-        ready.complete(message);
+        if (!ready.isCompleted) {
+          ready.completeError(StateError(message['startupError'] as String));
+        }
+        return;
       }
+      if (message is SendPort && !ready.isCompleted) {
+        ready.complete(message);
+        return;
+      }
+      // ReceivePort is single-subscription: keep this original listener and
+      // route all post-startup messages through it.
+      engine?._handleResponse(message);
     });
     Isolate? isolate;
     try {
-      isolate = await Isolate.spawn<SendPort>(_nativeEngineWorker, responses.sendPort, errorsAreFatal: true);
-      final commands = await ready.future.timeout(const Duration(seconds: 15),
-        onTimeout: () => throw TimeoutException('The native inference worker did not start.'));
-      await subscription.cancel();
-      final engine = NativeAiEngine._(isolate, commands, responses);
-      engine._listenForResponses();
+      isolate = await Isolate.spawn<SendPort>(
+        _nativeEngineWorker,
+        responses.sendPort,
+        errorsAreFatal: true,
+      );
+      final commands = await ready.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException(
+          'The native inference worker did not start.',
+        ),
+      );
+      engine = NativeAiEngine._(
+        isolate,
+        commands,
+        responses,
+        subscription,
+      );
       return engine;
     } catch (_) {
-      await subscription.cancel(); responses.close();
-      isolate?.kill(priority: Isolate.immediate); rethrow;
+      await subscription.cancel();
+      responses.close();
+      isolate?.kill(priority: Isolate.immediate);
+      rethrow;
     }
   }
 
-  void _listenForResponses() {
-    _responses.listen((message) {
+  void _handleResponse(Object? message) {
       if (message is! Map || message['id'] is! int) return;
       final id = message['id'] as int;
 
@@ -151,7 +177,10 @@ class NativeAiEngine implements AiEngine {
     if (_disposed) return;
     try { await _request('dispose'); }
     finally {
-      _disposed = true; _responses.close(); _isolate.kill(priority: Isolate.immediate);
+      _disposed = true;
+      await _responseSubscription.cancel();
+      _responses.close();
+      _isolate.kill(priority: Isolate.immediate);
       for (final completer in _pending.values) {
         if (!completer.isCompleted) completer.completeError(StateError('Native worker stopped.'));
       }
