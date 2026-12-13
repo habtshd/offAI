@@ -28,8 +28,8 @@ class ChatPromptBuilder {
         continue;
       }
 
-      final prefix = '<|im_start|>$role\\n';
-      const suffix = '<|im_end|>\\n';
+      final prefix = '<|im_start|>$role\n';
+      const suffix = '<|im_end|>\n';
       final overhead = prefix.length + suffix.length;
       if (remaining <= overhead) break;
 
@@ -44,11 +44,11 @@ class ChatPromptBuilder {
     final prompt = StringBuffer();
     for (final message in selected.reversed) {
       prompt
-        ..write('<|im_start|>${message['role']}\\n')
+        ..write('<|im_start|>${message['role']}\n')
         ..write(message['content'])
-        ..write('<|im_end|>\\n');
+        ..write('<|im_end|>\n');
     }
-    prompt.write('<|im_start|>assistant\\n');
+    prompt.write('<|im_start|>assistant\n');
     return prompt.toString();
   }
 }

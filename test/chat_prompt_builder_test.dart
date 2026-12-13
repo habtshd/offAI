@@ -9,9 +9,9 @@ void main() {
         {'role': 'assistant', 'content': 'Hi there'},
         {'role': 'user', 'content': 'How are you?'},
       ]);
-      expect(prompt, contains('<|im_start|>user\\nHello<|im_end|>'));
-      expect(prompt, contains('<|im_start|>assistant\\nHi there<|im_end|>'));
-      expect(prompt, endsWith('<|im_start|>assistant\\n'));
+      expect(prompt, contains('<|im_start|>user\nHello<|im_end|>'));
+      expect(prompt, contains('<|im_start|>assistant\nHi there<|im_end|>'));
+      expect(prompt, endsWith('<|im_start|>assistant\n'));
     });
 
     test('keeps only the newest messages when message limit is reached', () {
@@ -31,7 +31,7 @@ void main() {
         {'role': 'assistant', 'content': 'y' * 1000},
         {'role': 'user', 'content': 'z' * 1000},
       ], maxCharacters: 300);
-      final suffix = '<|im_start|>assistant\\n';
+      final suffix = '<|im_start|>assistant\n';
       expect(prompt.substring(0, prompt.length - suffix.length).length,
           lessThanOrEqualTo(300));
     });

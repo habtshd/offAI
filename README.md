@@ -10,7 +10,7 @@ Recent user and assistant turns are included in each Qwen3 prompt. The prompt bu
 
 ## Project status
 
-The Flutter chat interface, native C ABI model-lifecycle adapter, Dart FFI wrapper, worker-isolate lifecycle, and persistent model catalogue are in place. OffAI's default model is now selected and configured as Qwen3 1.7B Q4_K_M. Its first-launch setup now checks the native runtime, downloads the model into app-private storage when needed, verifies its size and SHA-256, persists the model catalogue, and loads the model with a 2,048-token context target. Android native compilation and device execution have not been verified. Token generation is not implemented, and the chat interface does not yet produce AI responses.
+The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Qwen3 1.7B Q4_K_M setup flow are in place. The native adapter now contains greedy token generation, and chat prompts include a bounded window of recent conversation turns. The generation stream currently returns one completed response rather than live token updates. Android native compilation and physical-device inference have not been verified.
 
 ## Planned architecture
 
