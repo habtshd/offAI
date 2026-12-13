@@ -1,62 +1,41 @@
 # OffAI native inference layer
 
-OffAI plans to use [llama.cpp](https://github.com/ggml-org/llama.cpp) as its
-local GGUF inference runtime. The native dependency is intentionally not
-vendored into this repository.
+OffAI uses llama.cpp as its planned local GGUF inference runtime. The native dependency is intentionally not vendored into this repository.
 
-## Initial target
+## Initial Android target
 
-The first Android target is `arm64-v8a`. The initial build is CPU-first and
-portable. Device-specific acceleration will only be enabled after compatibility
-and performance testing.
+The first target is arm64-v8a, using a CPU-first portable build. Device acceleration will only be enabled after compatibility and performance testing.
 
 ## Prepare the dependency
 
 From the repository root in PowerShell:
 
-```powershell
+~~~powershell
 git clone https://github.com/ggml-org/llama.cpp native/llama.cpp
-```
+~~~
 
-The dependency directory is ignored by Git. Do not commit the llama.cpp source
-tree or model weights into the OffAI repository.
+The dependency directory is ignored by Git. Do not commit the llama.cpp source tree or model weights into the OffAI repository.
 
-## Configure an Android build
+## Build and package
 
-Install Android NDK and CMake through Android SDK Manager. Set
-`ANDROID_NDK` to the installed NDK directory, then run from the repository root:
+Install Android NDK and CMake through Android SDK Manager. Set ANDROID_NDK (or ANDROID_NDK_HOME) to the installed NDK directory. If the Flutter Android project is absent, generate it once with flutter create --platforms=android ..
 
-```powershell
-cmake -S native -B build/native-android -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$env:ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28
-```
+Then run:
 
-Build:
+~~~powershell
+./scripts/build_android_native.ps1
+~~~
 
-```powershell
-cmake --build build/native-android --config Release --parallel
-```
+The script configures and builds the native library for arm64-v8a, then copies liboffai_native.so into android/app/src/main/jniLibs/arm64-v8a/ for Gradle packaging. See docs/android-native-build.md for prerequisites and APK verification.
 
-This builds the upstream native library and the `offai_native` shared library.
+The CMake configuration links llama.cpp and ggml statically into the OffAI shared library to simplify Android packaging.
 
-The adapter currently supports engine creation/destruction, GGUF model loading,
-context initialization, model unloading, loaded-state checks, and per-engine
-error messages. Token generation and Dart FFI are not implemented yet.
+## Native API status
 
-The exported C ABI is declared in `native/include/offai_native.h`. Keep this
-interface independent of llama.cpp types so the Dart side does not depend on
-upstream C++ headers.
+The adapter currently supports engine creation/destruction, GGUF model loading, context initialization, model unloading, loaded-state checks, and per-engine error messages. Token generation is not implemented yet. The Dart FFI wrapper exists, but native loading and runtime integration still require Android build and physical-device verification.
 
-## Integration sequence
-
-1. Build and verify llama.cpp for Android.
-2. Add a small, stable C ABI adapter around the llama.cpp API.
-3. Expose the adapter through Dart FFI.
-4. Implement safe model lifecycle and generation cancellation.
-5. Stream generated tokens into the Flutter chat screen.
-6. Benchmark memory, speed, thermals, and stability on real devices.
+The exported C ABI is declared in native/include/offai_native.h. Keep this interface independent of llama.cpp types so Dart does not depend on upstream C++ headers.
 
 ## Memory note
 
-A model's file size is not its full runtime memory requirement. Model weights,
-context/KV cache, compute buffers, and application memory all contribute to RAM
-use. Start with a small context and measure on the target device.
+A model's file size is not its full runtime memory requirement. Model weights, context/KV cache, compute buffers, and application memory all contribute to RAM use. Start with a small context and measure on the target device.
