@@ -19,4 +19,21 @@ set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 
 add_subdirectory(llama.cpp EXCLUDE_FROM_ALL)
 
-# OffAI's C ABI adapter and shared library target will be added next.
+# Stable C ABI used by the Flutter/Dart FFI layer.
+add_library(offai_native SHARED
+  src/offai_native.cpp
+)
+
+target_include_directories(offai_native
+  PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(offai_native
+  PRIVATE llama
+)
+
+target_compile_features(offai_native PRIVATE cxx_std_17)
+set_target_properties(offai_native PROPERTIES
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN YES
+)
