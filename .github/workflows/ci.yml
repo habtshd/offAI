@@ -1,0 +1,66 @@
+name: OffAI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter analysis and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart and Flutter code
+        run: flutter analyze --no-pub
+
+      - name: Run tests
+        run: flutter test --no-pub
+
+  native-linux:
+    name: Compile native llama.cpp adapter
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential
+
+      - name: Fetch pinned llama.cpp source
+        shell: bash
+        run: |
+          revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
+          git clone https://github.com/ggml-org/llama.cpp.git native/llama.cpp
+          git -C native/llama.cpp checkout --detach "$revision"
+
+      - name: Configure native adapter
+        run: >-
+          cmake -S native -B build/native -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DGGML_NATIVE=OFF
+          -DGGML_OPENMP=OFF
+          -DGGML_LLAMAFILE=OFF
+          -DLLAMA_OPENSSL=OFF
+          -DBUILD_SHARED_LIBS=OFF
+
+      - name: Compile native adapter
+        run: cmake --build build/native --parallel 2
