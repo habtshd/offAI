@@ -43,7 +43,11 @@ class _ChatPageState extends State<ChatPage> {
     if (message.isEmpty || _generating) return;
     if (widget.engine == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('The local AI engine is not connected.')),
+        const SnackBar(
+          content: Text(
+            'The local AI runtime is not connected yet. Your message has not been sent.',
+          ),
+        ),
       );
       return;
     }
