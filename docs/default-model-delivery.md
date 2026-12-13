@@ -13,45 +13,32 @@ for GGUF files or manually import a model.
 - Parameter count: about 2.03 billion (including tied embeddings)
 - Initial context target: 2,048 tokens
 - Source: [tauqir02/Qwen3-1.7B-GGUF](https://huggingface.co/tauqir02/Qwen3-1.7B-GGUF)
-- Download: Hugging Face HTTPS resolve URL
 - SHA-256: `b7a7dfc98e59b4ceb2abaa822c683ec9c2471ff4c54db7536eaa5008c38432af`
-
-The source model card reports that this GGUF conversion was host-validated,
-including tokenization parity and inference checks with its stated llama.cpp
-builds. This does not replace testing with OffAI's exact Android build and
-target devices.
 
 ## Download pipeline
 
-`offAiDefaultModel` is the checked-in model manifest.
-`DefaultModelDownloader` streams the file directly to app-managed storage.
-It does not buffer the complete model in RAM. The temporary `.part` file is
-renamed to the final GGUF filename only after both the exact byte count and
-SHA-256 checksum match.
+`DefaultModelDownloader` streams model bytes directly to an app-managed
+temporary `.part` file. If a previous download was interrupted, it requests
+the remaining bytes using HTTP Range, validates the server's Content-Range,
+and appends only the missing portion. If the server ignores Range and sends a
+full response, the downloader safely restarts the temporary file.
 
-The current URL uses the source repository's `main` branch. The checksum
-prevents an altered file from being accepted, even if that branch changes.
-A changed upstream artifact will fail verification and must be reviewed
-before updating the manifest.
+The final file is promoted to its GGUF name only after the exact expected byte
+count and SHA-256 checksum match. A network interruption preserves the partial
+file for the next retry. A wrong-size or checksum-invalid file is not
+registered as an installed model.
 
-`DefaultModelSetupService` now owns the complete startup sequence: it opens the
-native runtime first (so a missing packaged library does not trigger a large
-download), checks the existing model by streaming its SHA-256, downloads only
-when the file is absent or invalid, registers and selects it in the catalogue,
-persists the catalogue, and loads it with a 2,048-token context target.
+`DefaultModelSetupService` opens the native runtime first, checks for an
+already verified model, downloads only if needed, registers it in the model
+catalogue, and loads it into llama.cpp. The setup page displays progress and
+provides retry behavior.
 
-The setup page displays download progress and a retry action. A verified model
-is retained if native model loading fails, so retrying does not download it again.
+The production model URL must use HTTPS. HTTP is accepted only for loopback
+addresses in automated downloader tests.
 
-## Current milestone boundary
+## Remaining device work
 
-First-launch setup is wired into the Flutter app. The download is not yet
-resumable, and there is no dedicated low-storage preflight. Android app-private
-storage uses the path-provider plugin. The native shared library must still be
-built and packaged for the target Android ABI before setup can proceed. The first setup
-requires internet; after successful installation, inference is intended to
-run offline.
-
-For Android, use a modest initial context (2,048 tokens) because the KV cache
-and native runtime buffers add to the model's on-disk size. A 1.28 GB model
-does not imply that it will fit in 1.28 GB of RAM.
+The download is resumable, but there is not yet a dedicated free-storage
+preflight. The native library must be built and packaged for the target
+Android ABI before setup can proceed. Actual memory use and inference speed
+must be measured on physical devices.
