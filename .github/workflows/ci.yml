@@ -17,19 +17,15 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-
       - name: Install dependencies
         run: flutter pub get
-
       - name: Analyze Dart and Flutter code
         run: flutter analyze --no-pub --no-fatal-infos
-
       - name: Run tests
         run: flutter test --no-pub
 
@@ -39,19 +35,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Install build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build build-essential
-
       - name: Fetch pinned llama.cpp source
         shell: bash
         run: |
           revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
           git clone https://github.com/ggml-org/llama.cpp.git native/llama.cpp
           git -C native/llama.cpp checkout --detach "$revision"
-
       - name: Configure native adapter
         run: >-
           cmake -S native -B build/native -G Ninja
@@ -62,9 +55,67 @@ jobs:
           -DGGML_LLAMAFILE=OFF
           -DLLAMA_OPENSSL=OFF
           -DBUILD_SHARED_LIBS=OFF
-
       - name: Compile native adapter and smoke test
         run: cmake --build build/native --parallel 2
-
       - name: Run native lifecycle smoke tests
         run: ctest --test-dir build/native --output-on-failure
+
+  android-arm64:
+    name: Build Android arm64 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Locate Android NDK
+        id: ndk
+        shell: bash
+        run: |
+          ndk_dir="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ -z "$ndk_dir" ]; then
+            echo "No Android NDK installation found under $ANDROID_HOME/ndk"
+            exit 1
+          fi
+          echo "path=$ndk_dir" >> "$GITHUB_OUTPUT"
+      - name: Generate Flutter Android platform project
+        run: flutter create --platforms=android .
+      - name: Fetch pinned llama.cpp source
+        shell: bash
+        run: |
+          revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
+          git clone https://github.com/ggml-org/llama.cpp.git native/llama.cpp
+          git -C native/llama.cpp checkout --detach "$revision"
+      - name: Configure Android native adapter
+        shell: bash
+        run: |
+          cmake -S native -B build/native-android/arm64-v8a \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.path }}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DLLAMA_OPENSSL=OFF \
+            -DBUILD_SHARED_LIBS=OFF
+      - name: Compile and package native library
+        run: |
+          cmake --build build/native-android/arm64-v8a --config Release --parallel 2
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp build/native-android/arm64-v8a/liboffai_native.so android/app/src/main/jniLibs/arm64-v8a/
+      - name: Build debug APK
+        run: |
+          flutter pub get
+          flutter analyze --no-pub --no-fatal-infos
+          flutter test --no-pub
+          flutter build apk --debug
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: offai-android-arm64-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
