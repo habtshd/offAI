@@ -2,7 +2,7 @@
 
 **An Android-first offline AI application built with Flutter.**
 
-OffAI aims to make useful general-purpose AI available directly on mobile devices, with an emphasis on efficient local inference and a balanced experience on resource-constrained Android phones.
+OffAI aims to make useful general-purpose AI available directly on mobile devices, with an emphasis on efficient local inference and Amharic support.
 
 ## Amharic
 
@@ -14,7 +14,12 @@ Recent user and assistant turns are included in each Gemma 4 prompt. The prompt 
 
 ## Project status
 
-The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Gemma 4 E2B setup flow are in place. Native source includes prompt tokenization, evaluation, sampled token generation, and callback-based streaming. The llama.cpp dependency is now pinned to a reviewed commit for reproducible builds. CI compiles the native adapter against that revision and builds an Android APK. The app has not yet been verified on a physical Android device.
+OffAI is early and experimental.
+
+- **Working:** chat interface, resumable and verified model download, offline text generation, and Amharic and English replies in automated tests on ARM servers.
+- **Phones:** an early build ran on one phone but took several minutes to reply. A faster build is waiting to be tested, and phone reports are welcome.
+- **Memory:** the default model used about 4 GB in tests, so phones with little RAM may struggle or fail.
+- **Not built yet:** saved conversations, a stop button, formatted replies, and a choice of models.
 
 ## Planned architecture
 
@@ -60,3 +65,11 @@ OffAI should install its default model automatically; users should not have to m
 
 - **Android:** run `flutter run -d <android-device-id>` after building and packaging the native library.
 - **Chrome/Web:** run `flutter run -d chrome` for a UI-only preview. Browser builds do not load GGUF files or execute llama.cpp because Dart FFI is unavailable on Flutter Web.
+
+## Contributing
+
+Phone tests, Amharic reviews and code are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+OffAI is released under the [MIT license](LICENSE). The default model, Gemma 4 E2B, is downloaded separately and has its own Apache-2.0 license.

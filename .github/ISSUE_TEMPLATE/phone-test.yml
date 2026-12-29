@@ -1,0 +1,23 @@
+name: Phone test
+description: Report how OffAI runs on your phone
+title: "Phone test: "
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model and RAM
+      placeholder: Example Phone 5, 8 GB
+    validations:
+      required: true
+  - type: input
+    id: speed
+    attributes:
+      label: Speed line shown under a reply
+      placeholder: "Started in 3.2 s, 6.1 tokens/s (dotprod, 4 threads, 7.4 GB RAM)"
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Include what you asked, whether airplane mode was on, and any error.
+    validations:
+      required: true

@@ -31,10 +31,10 @@ From the repository root:
 ./scripts/build_android_native.ps1
 ~~~
 
-The script automatically clones llama.cpp if needed, fetches the exact revision recorded in `native/LLAMA_CPP_VERSION`, verifies the checkout, builds the Release Android library, and copies `liboffai_native.so` to:
+The script automatically clones llama.cpp if needed, fetches the exact revision recorded in `native/LLAMA_CPP_VERSION`, verifies the checkout, builds one Release library per CPU level, and copies them to:
 
 ~~~text
-android/app/src/main/jniLibs/arm64-v8a/liboffai_native.so
+android/app/src/main/jniLibs/arm64-v8a/
 ~~~
 
 The pinned revision is recorded as a full Git commit, not a moving branch name. If you have modified the llama.cpp checkout locally, the script stops rather than discarding your changes.
@@ -56,6 +56,6 @@ Inspect the APK to confirm it contains `lib/arm64-v8a/liboffai_native.so`. A suc
 
 - Only the Android `arm64-v8a` ABI is configured.
 - The Dart FFI worker owns native handles and runs model operations away from the UI isolate.
-- Native tokenization, prompt evaluation, greedy sampling, and callback-based token streaming are implemented in source, but have not yet been compiled against the pinned llama.cpp revision or verified on a physical Android device.
+- CI compiles the engine against the pinned revision and tests it on ARM servers. Results on physical phones are still limited.
 - Stream cancellation currently stops Dart-side delivery only; it does not interrupt native inference.
 - No successful native build or device inference test is claimed by this documentation.
