@@ -1,9 +1,6 @@
 name: Compare models in Amharic
 
 on:
-  push:
-    branches: [amharic-model]
-    paths: [.github/workflows/compare-models.yml, scripts/compare_models.py]
   workflow_dispatch:
 
 permissions:

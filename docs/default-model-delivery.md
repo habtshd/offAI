@@ -5,15 +5,15 @@ for GGUF files or manually import a model.
 
 ## Selected default model
 
-- Model: Qwen3 1.7B
-- Quantization: Q4_K_M
-- File: `Qwen3-1.7B-Q4_K_M.gguf`
-- Exact size: 1,282,439,552 bytes (about 1.19 GiB)
-- Architecture: `qwen3`
-- Parameter count: about 2.03 billion (including tied embeddings)
+- Model: Gemma 4 E2B, instruction-tuned, quantization-aware trained
+- Quantization: UD-Q4_K_XL
+- File: `gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf`
+- Exact size: 2,620,370,976 bytes (about 2.44 GiB)
+- Architecture: `gemma4`
+- License: Apache-2.0
 - Initial context target: 2,048 tokens
-- Source: [tauqir02/Qwen3-1.7B-GGUF](https://huggingface.co/tauqir02/Qwen3-1.7B-GGUF)
-- SHA-256: `b7a7dfc98e59b4ceb2abaa822c683ec9c2471ff4c54db7536eaa5008c38432af`
+- Source: [unsloth/gemma-4-E2B-it-qat-GGUF](https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF), revision `66a399f68ddd113b06dff02fca9523e55465d11d`
+- SHA-256: `e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889`
 
 ## Download pipeline
 

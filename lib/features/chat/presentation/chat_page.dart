@@ -20,8 +20,8 @@ class _ChatPageState extends State<ChatPage> {
 
   static const List<String> _suggestions = [
     'Explain quantization simply',
-    'Help me write code',
-    'Summarize a topic',
+    'ለፈተና እንዴት ልዘጋጅ?',
+    'ስለ ቡና አጭር አንቀጽ ጻፍልኝ።',
   ];
 
   @override
@@ -62,7 +62,7 @@ class _ChatPageState extends State<ChatPage> {
     final prompt = ChatPromptBuilder.build(_messages);
     final response = StringBuffer();
     try {
-      await for (final chunk in widget.engine!.generate(prompt, maxTokens: 256)) {
+      await for (final chunk in widget.engine!.generate(prompt, maxTokens: 512)) {
         response.write(chunk);
         if (!mounted) return;
         setState(() {
@@ -167,7 +167,7 @@ class _ChatPageState extends State<ChatPage> {
                     title: widget.engine?.isLoaded == true || widget.modelLoaded
                         ? 'Model loaded' : 'No model loaded',
                     description: widget.engine?.isLoaded == true
-                        ? 'Qwen3 1.7B is running locally on this device.'
+                        ? 'Gemma 4 E2B is running locally. Ask in Amharic or English.'
                         : 'The chat interface is ready for a local model.',
                   ),
                   const SizedBox(height: 18),

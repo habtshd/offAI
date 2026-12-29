@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../engine/native_ai_engine.dart';
@@ -35,7 +34,7 @@ class DefaultModelSetupService {
         '${modelsDirectory.path}${Platform.pathSeparator}${offAiDefaultModel.fileName}',
       );
 
-      if (await _isVerified(modelFile)) {
+      if (await _isInstalled(modelFile)) {
         onProgress?.call(
           offAiDefaultModel.expectedBytes,
           offAiDefaultModel.expectedBytes,
@@ -96,11 +95,9 @@ class DefaultModelSetupService {
     }
   }
 
-  Future<bool> _isVerified(File file) async {
-    if (!await file.exists()) return false;
-    if (await file.length() != offAiDefaultModel.expectedBytes) return false;
-    final digest = await sha256.bind(file.openRead()).first;
-    return digest.toString().toLowerCase() ==
-        offAiDefaultModel.sha256.toLowerCase();
-  }
+  /// The downloader moves a file to this path only after its SHA-256 matches,
+  /// so launches check the size instead of rehashing gigabytes every time.
+  Future<bool> _isInstalled(File file) async =>
+      await file.exists() &&
+      await file.length() == offAiDefaultModel.expectedBytes;
 }

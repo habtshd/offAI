@@ -4,13 +4,17 @@
 
 OffAI aims to make useful general-purpose AI available directly on mobile devices, with an emphasis on efficient local inference and a balanced experience on resource-constrained Android phones.
 
+## Amharic
+
+OffAI can chat in Amharic and English. The default model was chosen by running the same Amharic prompts through five small models; see [the results](docs/amharic-check/results.md). Like any small model, it makes mistakes, so check important facts.
+
 ## Conversation context
 
-Recent user and assistant turns are included in each Qwen3 prompt. The prompt builder limits history by message count and character budget to reduce context overflow. Character count only approximates token usage; the native engine still validates the actual context window.
+Recent user and assistant turns are included in each Gemma 4 prompt. The prompt builder limits history by message count and character budget to reduce context overflow. Character count only approximates token usage; the native engine still validates the actual context window.
 
 ## Project status
 
-The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Qwen3 1.7B Q4_K_M setup flow are in place. Native source includes prompt tokenization, evaluation, greedy token generation, and callback-based streaming. The llama.cpp dependency is now pinned to a reviewed commit for reproducible builds. The native adapter has not yet been compiled against that revision or verified on a physical Android device.
+The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persistent model catalogue, and automatic Gemma 4 E2B setup flow are in place. Native source includes prompt tokenization, evaluation, sampled token generation, and callback-based streaming. The llama.cpp dependency is now pinned to a reviewed commit for reproducible builds. CI compiles the native adapter against that revision and builds an Android APK. The app has not yet been verified on a physical Android device.
 
 ## Planned architecture
 
@@ -19,7 +23,7 @@ The Flutter chat interface, native C ABI adapter, Dart FFI worker isolate, persi
 - **Native inference:** llama.cpp through a stable C ABI and Dart FFI.
 - **Background execution:** a dedicated Dart isolate owns native handles and serializes model lifecycle operations.
 - **Local model catalogue:** records GGUF paths and metadata separately from model weights.
-- **Default model delivery:** automatic first-launch download of Qwen3 1.7B Q4_K_M, followed by size and SHA-256 verification.
+- **Default model delivery:** automatic first-launch download of Gemma 4 E2B (2.6 GB), followed by size and SHA-256 verification.
 - **Local storage:** persistent catalogue entries, conversations, and app settings.
 
 ## Run locally
