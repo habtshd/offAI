@@ -19,18 +19,17 @@ multi-byte UTF-8 characters that may span token boundaries.
 
 ## Prompt format
 
-The first generation milestone uses the Qwen3 chat format:
+The app uses the Gemma 4 chat format:
 
 ~~~text
-<|im_start|>user
-Your prompt
-<|im_end|>
-<|im_start|>assistant
+<|turn>user
+Your prompt<turn|>
+<|turn>model
 ~~~
 
 ## Current limitations
 
-- Generation uses greedy sampling and a maximum of 1024 generated tokens.
+- Generation uses fixed sampling settings and a maximum of 1024 generated tokens.
 - There is no stop/cancel operation yet. Cancelling a Dart subscription stops
   delivery to that listener but does not interrupt native inference.
 - The native layer clears the KV cache before each request; the app supplies

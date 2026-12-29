@@ -147,7 +147,7 @@ class _ModelSetupPageState extends State<ModelSetupPage> {
                   ],
                   const SizedBox(height: 18),
                   Text(
-                    'First setup needs internet and about 1.7 GB of free storage. After installation, the model runs locally.',
+                    'First setup downloads 2.6 GB, so use Wi-Fi. It needs about 3.2 GB of free storage. After installation, the model runs locally.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,

@@ -1,0 +1,45 @@
+name: Compare models in Amharic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Tiny Aya Earth 3.35B, repo: CohereLabs/tiny-aya-earth-GGUF, match: q4_k_m}
+          - {name: Gemma 4 E2B QAT, repo: unsloth/gemma-4-E2B-it-qat-GGUF, match: ud-q4_k_xl}
+          - {name: Gemma 3 4B, repo: unsloth/gemma-3-4b-it-GGUF, match: it-q4_k_m}
+          - {name: Gemma 3 1B, repo: unsloth/gemma-3-1b-it-GGUF, match: it-q4_k_m}
+          - {name: Qwen3.5 2B, repo: unsloth/Qwen3.5-2B-GGUF, match: 2b-q4_k_m}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build llama-server
+        run: |
+          revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
+          git init -q llama && cd llama
+          git fetch -q --depth 1 https://github.com/ggml-org/llama.cpp.git "$revision"
+          git checkout -q FETCH_HEAD
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF
+          cmake --build build --target llama-server --parallel 4
+      - name: Download model
+        env:
+          REPO: ${{ matrix.repo }}
+          MATCH: ${{ matrix.match }}
+        run: |
+          curl -fsSL "https://huggingface.co/api/models/$REPO/tree/main" -o tree.json
+          curl -fsSL "https://huggingface.co/api/models/$REPO" | jq '{gated, sha, license: .cardData.license}'
+          jq -c --arg m "$MATCH" 'map(select(.path|ascii_downcase|(contains($m) and endswith(".gguf"))))|.[0]|{path,size,oid:.lfs.oid}' tree.json | tee file.json
+          curl -fL --retry 3 -o model.gguf "https://huggingface.co/$REPO/resolve/main/$(jq -r .path file.json)"
+      - name: Ask the prompts
+        run: |
+          python3 scripts/compare_models.py llama/build/bin/llama-server model.gguf docs/amharic-check/prompts.txt report.md "${{ matrix.name }}"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

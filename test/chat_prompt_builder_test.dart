@@ -3,17 +3,17 @@ import 'package:offai/features/chat/application/chat_prompt_builder.dart';
 
 void main() {
   group('ChatPromptBuilder', () {
-    test('includes recent turns in Qwen ChatML format', () {
+    test('includes recent turns in Gemma 4 format', () {
       final prompt = ChatPromptBuilder.build([
         {'role': 'user', 'content': 'Hello'},
         {'role': 'assistant', 'content': 'Hi there'},
         {'role': 'user', 'content': 'How are you?'},
       ]);
-      expect(prompt, contains('<|im_start|>user\nHello<|im_end|>'));
-      expect(prompt, contains('<|im_start|>assistant\nHi there<|im_end|>'));
+      expect(prompt, contains('<|turn>user\nHello<turn|>'));
+      expect(prompt, contains('<|turn>model\nHi there<turn|>'));
       expect(
         prompt,
-        endsWith('<|im_start|>assistant\n<think>\n\n</think>\n\n'),
+        endsWith('<|turn>model\n'),
       );
     });
 
@@ -44,8 +44,8 @@ void main() {
         {'role': 'user', 'content': 'ሀ' * 3000},
       ]);
       final letters = 'ሀ'.allMatches(prompt).length;
-      expect(letters, greaterThan(400));
-      expect(letters, lessThanOrEqualTo(500));
+      expect(letters, greaterThan(900));
+      expect(letters, lessThanOrEqualTo(1000));
     });
 
     test('rejects invalid limits', () {

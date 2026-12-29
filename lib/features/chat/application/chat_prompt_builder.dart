@@ -1,16 +1,15 @@
-/// Builds a bounded Qwen3 ChatML prompt from recent conversation messages.
+/// Builds a bounded Gemma 4 chat prompt from recent conversation messages.
 class ChatPromptBuilder {
   ChatPromptBuilder._();
 
-  /// Budget units charged for each non-ASCII UTF-16 unit. Scripts such as
-  /// Ethiopic can take up to three tokens per letter, while English averages
-  /// about four letters per token.
-  static const int _nonAsciiCost = 6;
+  /// Budget units charged for each non-ASCII UTF-16 unit. Amharic uses about
+  /// twice as many tokens per letter as English, so this leaves some room.
+  static const int _nonAsciiCost = 3;
 
-  /// An empty think block turns off Qwen3's reasoning output, which would
-  /// otherwise use up the short reply limit.
-  static const String assistantPrefix =
-      '<|im_start|>assistant\n<think>\n\n</think>\n\n';
+  static const String assistantPrefix = '<|turn>model\n';
+
+  static String _turnName(String role) =>
+      role == 'assistant' ? 'model' : role;
 
   static int _cost(int codeUnit) => codeUnit < 128 ? 1 : _nonAsciiCost;
 
@@ -60,15 +59,15 @@ class ChatPromptBuilder {
         continue;
       }
 
-      final prefix = '<|im_start|>$role\n';
-      const suffix = '<|im_end|>\n';
+      final prefix = '<|turn>${_turnName(role!)}\n';
+      const suffix = '<turn|>\n';
       final overhead = prefix.length + suffix.length;
       if (remaining <= overhead) break;
 
       final available = remaining - overhead;
       final boundedContent = _tailWithin(content, available);
       if (boundedContent.isEmpty) break;
-      selected.add({'role': role!, 'content': boundedContent});
+      selected.add({'role': role, 'content': boundedContent});
       remaining -= overhead +
           boundedContent.codeUnits.fold<int>(0, (sum, unit) => sum + _cost(unit));
     }
@@ -76,9 +75,9 @@ class ChatPromptBuilder {
     final prompt = StringBuffer();
     for (final message in selected.reversed) {
       prompt
-        ..write('<|im_start|>${message['role']}\n')
+        ..write('<|turn>${_turnName(message['role']!)}\n')
         ..write(message['content'])
-        ..write('<|im_end|>\n');
+        ..write('<turn|>\n');
     }
     prompt.write(assistantPrefix);
     return prompt.toString();

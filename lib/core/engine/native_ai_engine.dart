@@ -251,7 +251,7 @@ void _nativeEngineWorker(SendPort mainPort) {
             if (path is! String || path.isEmpty || ctx is! int || ctx < 128) throw ArgumentError('A valid model path and context length are required.');
             final p = path.toNativeUtf8(allocator: malloc);
             try {
-              if (load(engine!, p, ctx, 2) != 0) {
+              if (load(engine!, p, ctx, 4) != 0) {
                 final error = getError(engine!);
                 throw StateError(error == nullptr ? 'Native model loading failed.' : error.toDartString());
               }

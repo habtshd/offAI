@@ -103,32 +103,38 @@ int32_t offai_generate_stream(OffAiEngine* engine, const char* prompt,
     engine->last_error = "Prompt is too long for the current context window."; return -1;
   }
   llama_memory_clear(llama_get_memory(engine->context), true);
-  llama_batch batch = llama_batch_init(1, 0, 1);
+  const int32_t batch_size =
+      std::max<int32_t>(static_cast<int32_t>(llama_n_batch(engine->context)), 1);
+  llama_batch batch = llama_batch_init(batch_size, 0, 1);
   if (!batch.token || !batch.pos || !batch.n_seq_id ||
       !batch.seq_id || !batch.logits) {
     llama_batch_free(batch);
     engine->last_error = "Could not allocate an inference batch."; return -1;
   }
-  for (int32_t i = 0; i < n; ++i) {
-    batch.n_tokens = 1; batch.token[0] = tokens[static_cast<size_t>(i)];
-    batch.pos[0] = i; batch.n_seq_id[0] = 1; batch.seq_id[0][0] = 0;
-    batch.logits[0] = (i == n - 1);
+  // Read the prompt in chunks, which is much faster than one token at a time.
+  for (int32_t start = 0; start < n; start += batch_size) {
+    batch.n_tokens = std::min(batch_size, n - start);
+    for (int32_t j = 0; j < batch.n_tokens; ++j) {
+      batch.token[j] = tokens[static_cast<size_t>(start + j)];
+      batch.pos[j] = start + j; batch.n_seq_id[j] = 1; batch.seq_id[j][0] = 0;
+      batch.logits[j] = (start + j == n - 1);
+    }
     if (llama_decode(engine->context, batch) != 0) {
       llama_batch_free(batch);
       engine->last_error = "llama.cpp failed while evaluating the prompt."; return -1;
     }
   }
-  // Qwen3's recommended non-thinking settings. Its model card warns that greedy
-  // decoding can cause endless repetition.
+  // The settings used in the Amharic comparison. A low temperature keeps
+  // replies factual without the repetition that greedy decoding can cause.
   llama_sampler* sampler =
       llama_sampler_chain_init(llama_sampler_chain_default_params());
   if (!sampler) {
     llama_batch_free(batch);
     engine->last_error = "Could not create the token sampler."; return -1;
   }
-  llama_sampler_chain_add(sampler, llama_sampler_init_top_k(20));
-  llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.8f, 1));
-  llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7f));
+  llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
+  llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
+  llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.3f));
   llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
   int32_t written = 0;
   int32_t status = 0;
