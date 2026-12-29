@@ -162,7 +162,10 @@ class NativeAiEngine implements AiEngine {
     if (maxTokens < 1 || maxTokens > 1024) {
       return Stream.error(ArgumentError.value(maxTokens, 'maxTokens'));
     }
-    return _requestGeneration(prompt, maxTokens).transform(utf8.decoder);
+    // A reply can stop partway through a multi-byte character (common in
+    // Amharic), so an incomplete ending must not throw.
+    return _requestGeneration(prompt, maxTokens)
+        .transform(const Utf8Decoder(allowMalformed: true));
   }
 
   @override

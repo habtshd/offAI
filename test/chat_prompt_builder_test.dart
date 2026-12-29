@@ -11,7 +11,10 @@ void main() {
       ]);
       expect(prompt, contains('<|im_start|>user\nHello<|im_end|>'));
       expect(prompt, contains('<|im_start|>assistant\nHi there<|im_end|>'));
-      expect(prompt, endsWith('<|im_start|>assistant\n'));
+      expect(
+        prompt,
+        endsWith('<|im_start|>assistant\n<think>\n\n</think>\n\n'),
+      );
     });
 
     test('keeps only the newest messages when message limit is reached', () {
@@ -31,9 +34,18 @@ void main() {
         {'role': 'assistant', 'content': 'y' * 1000},
         {'role': 'user', 'content': 'z' * 1000},
       ], maxCharacters: 300);
-      final suffix = '<|im_start|>assistant\n';
+      const suffix = ChatPromptBuilder.assistantPrefix;
       expect(prompt.substring(0, prompt.length - suffix.length).length,
           lessThanOrEqualTo(300));
+    });
+
+    test('gives Amharic text a smaller character budget', () {
+      final prompt = ChatPromptBuilder.build([
+        {'role': 'user', 'content': 'ሀ' * 3000},
+      ]);
+      final letters = 'ሀ'.allMatches(prompt).length;
+      expect(letters, greaterThan(400));
+      expect(letters, lessThanOrEqualTo(500));
     });
 
     test('rejects invalid limits', () {
