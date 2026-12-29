@@ -89,24 +89,23 @@ jobs:
           revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
           git clone https://github.com/ggml-org/llama.cpp.git native/llama.cpp
           git -C native/llama.cpp checkout --detach "$revision"
-      - name: Configure Android native adapter
-        shell: bash
+      - name: Compile and package one native library per CPU level
         run: |
-          cmake -S native -B build/native-android/arm64-v8a \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.path }}/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-28 \
-            -DGGML_NATIVE=OFF \
-            -DGGML_OPENMP=OFF \
-            -DGGML_LLAMAFILE=OFF \
-            -DLLAMA_OPENSSL=OFF \
-            -DBUILD_SHARED_LIBS=OFF
-      - name: Compile and package native library
-        run: |
-          cmake --build build/native-android/arm64-v8a --config Release --parallel 2
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
-          cp build/native-android/arm64-v8a/liboffai_native.so android/app/src/main/jniLibs/arm64-v8a/
+          output=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$output"
+          build() {
+            cmake -S native -B "build/native-android/arm64-v8a$1" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.path }}/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+              -DOFFAI_LIBRARY_SUFFIX="$1" -DGGML_CPU_ARM_ARCH="$2"
+            cmake --build "build/native-android/arm64-v8a$1" --target offai_native --parallel 4
+            cp "build/native-android/arm64-v8a$1/liboffai_native$1.so" "$output/"
+          }
+          build "" ""
+          build _dotprod armv8.2-a+dotprod+fp16
+          build _i8mm armv8.2-a+dotprod+fp16+i8mm
+          ls -l "$output"
       - name: Build debug APK
         run: |
           flutter pub get

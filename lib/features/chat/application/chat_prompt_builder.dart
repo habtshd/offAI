@@ -6,6 +6,10 @@ class ChatPromptBuilder {
   /// twice as many tokens per letter as English, so this leaves some room.
   static const int _nonAsciiCost = 3;
 
+  /// Short replies matter because phones generate only a few tokens a second.
+  static const String systemTurn = '<|turn>system\nAnswer briefly and clearly, '
+      'in the language the user writes in.<turn|>\n';
+
   static const String assistantPrefix = '<|turn>model\n';
 
   static String _turnName(String role) =>
@@ -72,7 +76,7 @@ class ChatPromptBuilder {
           boundedContent.codeUnits.fold<int>(0, (sum, unit) => sum + _cost(unit));
     }
 
-    final prompt = StringBuffer();
+    final prompt = StringBuffer(systemTurn);
     for (final message in selected.reversed) {
       prompt
         ..write('<|turn>${_turnName(message['role']!)}\n')

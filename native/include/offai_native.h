@@ -24,6 +24,8 @@ OFFAI_API int32_t offai_load_model(
     uint32_t context_size, int32_t threads);
 OFFAI_API void offai_unload_model(OffAiEngine* engine);
 OFFAI_API int32_t offai_is_model_loaded(const OffAiEngine* engine);
+/* Describes the CPU build, thread count and device memory after loading. */
+OFFAI_API const char* offai_get_runtime_info(const OffAiEngine* engine);
 OFFAI_API const char* offai_get_last_error(const OffAiEngine* engine);
 OFFAI_API int32_t offai_generate(
     OffAiEngine* engine, const char* prompt, int32_t max_tokens,

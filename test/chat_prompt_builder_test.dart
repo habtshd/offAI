@@ -35,7 +35,10 @@ void main() {
         {'role': 'user', 'content': 'z' * 1000},
       ], maxCharacters: 300);
       const suffix = ChatPromptBuilder.assistantPrefix;
-      expect(prompt.substring(0, prompt.length - suffix.length).length,
+      expect(
+          prompt.length -
+              suffix.length -
+              ChatPromptBuilder.systemTurn.length,
           lessThanOrEqualTo(300));
     });
 

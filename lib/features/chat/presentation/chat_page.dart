@@ -17,6 +17,7 @@ class _ChatPageState extends State<ChatPage> {
   final FocusNode _messageFocusNode = FocusNode();
   final List<Map<String, String>> _messages = [];
   bool _generating = false;
+  String? _speed;
 
   static const List<String> _suggestions = [
     'Explain quantization simply',
@@ -57,12 +58,18 @@ class _ChatPageState extends State<ChatPage> {
       _messages.add({'role': 'assistant', 'content': ''});
       _messageController.clear();
       _generating = true;
+      _speed = null;
     });
 
     final prompt = ChatPromptBuilder.build(_messages);
     final response = StringBuffer();
+    final timer = Stopwatch()..start();
+    int? firstTokenMs;
+    var tokens = 0;
     try {
       await for (final chunk in widget.engine!.generate(prompt, maxTokens: 512)) {
+        firstTokenMs ??= timer.elapsedMilliseconds;
+        tokens++;
         response.write(chunk);
         if (!mounted) return;
         setState(() {
@@ -81,8 +88,24 @@ class _ChatPageState extends State<ChatPage> {
             : '${response.toString()}\n\n[Generation error: $error]';
       });
     } finally {
-      if (mounted) setState(() => _generating = false);
+      final firstMs = firstTokenMs;
+      if (mounted) {
+        setState(() {
+          _generating = false;
+          if (firstMs != null) {
+            _speed = _describeSpeed(tokens, firstMs, timer.elapsedMilliseconds);
+          }
+        });
+      }
     }
+  }
+
+  String _describeSpeed(int tokens, int firstMs, int totalMs) {
+    final writingSeconds = (totalMs - firstMs) / 1000;
+    final rate = writingSeconds > 0 ? (tokens - 1) / writingSeconds : 0.0;
+    return 'Started in ${(firstMs / 1000).toStringAsFixed(1)} s, '
+        '${rate.toStringAsFixed(1)} tokens/s '
+        '(${widget.engine?.runtimeInfo ?? ''})';
   }
 
   @override
@@ -116,7 +139,10 @@ class _ChatPageState extends State<ChatPage> {
             tooltip: 'Clear conversation',
             onPressed: _generating || _messages.isEmpty
                 ? null
-                : () => setState(_messages.clear),
+                : () => setState(() {
+                    _messages.clear();
+                    _speed = null;
+                  }),
             icon: const Icon(Icons.delete_outline_rounded),
           ),
           Padding(
@@ -183,6 +209,13 @@ class _ChatPageState extends State<ChatPage> {
                           child: CircularProgressIndicator(strokeWidth: 2)),
                         SizedBox(width: 10), Text('OffAI is thinking…'),
                       ]),
+                    ),
+                  if (_speed != null)
+                    Text(
+                      _speed!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   const SizedBox(height: 28),
                   Text(

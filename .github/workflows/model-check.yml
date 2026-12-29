@@ -8,6 +8,12 @@ on:
       - native/**
       - docs/amharic-check/prompts.txt
       - .github/workflows/model-check.yml
+  push:
+    branches: [main]
+    paths:
+      - native/**
+      - docs/amharic-check/prompts.txt
+      - .github/workflows/model-check.yml
   workflow_dispatch:
 
 permissions:
@@ -15,9 +21,16 @@ permissions:
 
 jobs:
   generate:
-    name: Generate replies with the default model
-    runs-on: ubuntu-latest
+    name: Default model, ${{ matrix.level }} ARM build
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {level: basic, arch: ""}
+          - {level: dotprod, arch: armv8.2-a+dotprod+fp16}
+          - {level: i8mm, arch: armv8.2-a+dotprod+fp16+i8mm}
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
@@ -29,7 +42,7 @@ jobs:
           git -C native/llama.cpp checkout --detach "$revision"
       - name: Build
         run: |
-          cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CPU_ARM_ARCH="${{ matrix.arch }}"
           cmake --build build/native --target offai_model_check --parallel 4
       - name: Download and verify the default model
         run: |
@@ -46,5 +59,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: model-check-report
+          name: model-check-report-${{ matrix.level }}
           path: report.md

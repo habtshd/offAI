@@ -61,20 +61,27 @@ if ($LASTEXITCODE -ne 0 -or $ActualCommit -ne $LlamaCommit) {
     throw "llama.cpp revision mismatch. Expected $LlamaCommit; got $ActualCommit."
 }
 
-$BuildDir = Join-Path $RepoRoot "build/native-android/$Abi"
-cmake -S $NativeSource -B $BuildDir -DCMAKE_BUILD_TYPE=$BuildType -DCMAKE_TOOLCHAIN_FILE=$Toolchain -DANDROID_ABI=$Abi -DANDROID_PLATFORM=$AndroidPlatform
-if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed with exit code $LASTEXITCODE." }
-
-cmake --build $BuildDir --config $BuildType --parallel
-if ($LASTEXITCODE -ne 0) { throw "Native build failed with exit code $LASTEXITCODE." }
-
-$Library = Get-ChildItem -Path $BuildDir -Filter "liboffai_native.so" -File -Recurse | Select-Object -First 1
-if (-not $Library) { throw "Build completed but liboffai_native.so was not found under $BuildDir." }
-
 New-Item -ItemType Directory -Force -Path $AndroidJniLibs | Out-Null
-$Destination = Join-Path $AndroidJniLibs "liboffai_native.so"
-Copy-Item -Path $Library.FullName -Destination $Destination -Force
 
-Write-Host "Packaged native library: $Destination"
+# One library per CPU level. The app picks the fastest one the phone supports.
+$Variants = @(
+    @{ Suffix = ""; Arch = "" },
+    @{ Suffix = "_dotprod"; Arch = "armv8.2-a+dotprod+fp16" },
+    @{ Suffix = "_i8mm"; Arch = "armv8.2-a+dotprod+fp16+i8mm" }
+)
+foreach ($Variant in $Variants) {
+    $Suffix = $Variant.Suffix
+    $BuildDir = Join-Path $RepoRoot "build/native-android/$Abi$Suffix"
+    cmake -S $NativeSource -B $BuildDir "-DCMAKE_BUILD_TYPE=$BuildType" "-DCMAKE_TOOLCHAIN_FILE=$Toolchain" "-DANDROID_ABI=$Abi" "-DANDROID_PLATFORM=$AndroidPlatform" "-DOFFAI_LIBRARY_SUFFIX=$Suffix" "-DGGML_CPU_ARM_ARCH=$($Variant.Arch)"
+    if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed with exit code $LASTEXITCODE." }
+
+    cmake --build $BuildDir --config $BuildType --target offai_native --parallel
+    if ($LASTEXITCODE -ne 0) { throw "Native build failed with exit code $LASTEXITCODE." }
+
+    $Library = Get-ChildItem -Path $BuildDir -Filter "liboffai_native$Suffix.so" -File -Recurse | Select-Object -First 1
+    if (-not $Library) { throw "Build completed but liboffai_native$Suffix.so was not found under $BuildDir." }
+    Copy-Item -Path $Library.FullName -Destination $AndroidJniLibs -Force
+    Write-Host "Packaged native library: $($Library.Name)"
+}
 Write-Host "llama.cpp revision: $ActualCommit"
 Write-Host "This step does not verify runtime loading or token generation."

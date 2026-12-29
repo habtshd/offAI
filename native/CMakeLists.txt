@@ -23,6 +23,13 @@ add_library(offai_native SHARED src/offai_native.cpp)
 target_include_directories(offai_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(offai_native PRIVATE llama)
 target_compile_features(offai_native PRIVATE cxx_std_17)
+# Android packages one library per CPU level; see native_library_name.dart.
+set(OFFAI_LIBRARY_SUFFIX "" CACHE STRING "Suffix for the library file name")
+set_target_properties(offai_native PROPERTIES
+  OUTPUT_NAME "offai_native${OFFAI_LIBRARY_SUFFIX}")
+if(GGML_CPU_ARM_ARCH)
+  target_compile_options(offai_native PRIVATE "-march=${GGML_CPU_ARM_ARCH}")
+endif()
 set_target_properties(offai_native PROPERTIES
   CXX_VISIBILITY_PRESET hidden
   VISIBILITY_INLINES_HIDDEN YES

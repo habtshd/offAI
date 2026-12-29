@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'ai_engine.dart';
+import 'native_library_name.dart';
 
 class NativeAiEngine implements AiEngine {
   NativeAiEngine._(
@@ -22,6 +24,7 @@ class NativeAiEngine implements AiEngine {
   final Map<int, StreamController<List<int>>> _pendingStreams = {};
   int _nextRequestId = 0;
   bool _loaded = false;
+  String _runtimeInfo = '';
   bool _disposed = false;
 
   static Future<NativeAiEngine> open() async {
@@ -111,6 +114,9 @@ class NativeAiEngine implements AiEngine {
       final completer = _pending.remove(id);
       if (completer == null || completer.isCompleted) return;
       if (message['ok'] == true) {
+        if (message['runtimeInfo'] is String) {
+          _runtimeInfo = message['runtimeInfo'] as String;
+        }
         completer.complete();
       } else {
         completer.completeError(
@@ -145,6 +151,9 @@ class NativeAiEngine implements AiEngine {
 
   @override
   bool get isLoaded => _loaded;
+
+  @override
+  String get runtimeInfo => _runtimeInfo;
 
   @override
   Future<void> loadModel(String modelPath, {int contextLength = 512}) async {
@@ -225,17 +234,28 @@ typedef _UnloadDart = void Function(Pointer<Opaque>);
 typedef _ErrorNative = Pointer<Utf8> Function(Pointer<Opaque>);
 typedef _ErrorDart = Pointer<Utf8> Function(Pointer<Opaque>);
 
+DynamicLibrary _openLibrary() {
+  try {
+    final cpuInfo = File('/proc/cpuinfo').readAsStringSync();
+    return DynamicLibrary.open(nativeLibraryName(cpuInfo));
+  } catch (_) {
+    // The faster engines are optional; every build packages the basic one.
+    return DynamicLibrary.open('liboffai_native.so');
+  }
+}
+
 void _nativeEngineWorker(SendPort mainPort) {
   final commands = ReceivePort();
   Pointer<Opaque>? engine;
   try {
-    final lib = DynamicLibrary.open('liboffai_native.so');
+    final lib = _openLibrary();
     final create = lib.lookupFunction<_CreateNative, _CreateDart>('offai_create');
     final destroy = lib.lookupFunction<_DestroyNative, _DestroyDart>('offai_destroy');
     final getStorage = lib.lookupFunction<_StorageNative, _StorageDart>('offai_get_available_storage_bytes');
     final load = lib.lookupFunction<_LoadNative, _LoadDart>('offai_load_model');
     final generate = lib.lookupFunction<_GenerateStreamNative, _GenerateStreamDart>('offai_generate_stream');
     final unload = lib.lookupFunction<_UnloadNative, _UnloadDart>('offai_unload_model');
+    final getInfo = lib.lookupFunction<_ErrorNative, _ErrorDart>('offai_get_runtime_info');
     final getError = lib.lookupFunction<_ErrorNative, _ErrorDart>('offai_get_last_error');
     engine = create();
     if (engine == nullptr) throw StateError('Could not create the OffAI native engine.');
@@ -251,12 +271,12 @@ void _nativeEngineWorker(SendPort mainPort) {
             if (path is! String || path.isEmpty || ctx is! int || ctx < 128) throw ArgumentError('A valid model path and context length are required.');
             final p = path.toNativeUtf8(allocator: malloc);
             try {
-              if (load(engine!, p, ctx, 4) != 0) {
+              if (load(engine!, p, ctx, 0) != 0) {
                 final error = getError(engine!);
                 throw StateError(error == nullptr ? 'Native model loading failed.' : error.toDartString());
               }
             } finally { malloc.free(p); }
-            mainPort.send({'id': id, 'ok': true});
+            mainPort.send({'id': id, 'ok': true, 'runtimeInfo': getInfo(engine!).toDartString()});
             break;
           case 'storage':
             final path = message['path'];

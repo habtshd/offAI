@@ -1,6 +1,9 @@
 /// Contract for a local inference engine.
 abstract interface class AiEngine {
   bool get isLoaded;
+
+  /// The CPU build, thread count and device memory in use.
+  String get runtimeInfo;
   Future<void> loadModel(String modelPath, {int contextLength = 512});
 
   /// Returns available bytes for the filesystem containing [path].
