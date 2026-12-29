@@ -1,0 +1,50 @@
+name: Model check
+
+# Downloads the app's default model and runs real prompts through the native engine.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - native/**
+      - docs/amharic-check/prompts.txt
+      - .github/workflows/model-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate replies with the default model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build build-essential
+      - name: Fetch pinned llama.cpp source
+        run: |
+          revision="$(tr -d '[:space:]' < native/LLAMA_CPP_VERSION)"
+          git clone https://github.com/ggml-org/llama.cpp.git native/llama.cpp
+          git -C native/llama.cpp checkout --detach "$revision"
+      - name: Build
+        run: |
+          cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native --target offai_model_check --parallel 4
+      - name: Download and verify the default model
+        run: |
+          config=lib/core/models/default_model_config.dart
+          url="$(grep -oE "https://[^']+\.gguf" "$config")"
+          sum="$(grep -oE "[a-f0-9]{64}" "$config")"
+          curl -fL --retry 3 -o model.gguf "$url"
+          echo "$sum  model.gguf" | sha256sum -c -
+      - name: Run prompts
+        run: |
+          set -o pipefail
+          build/native/offai_model_check model.gguf docs/amharic-check/prompts.txt 4 | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-check-report
+          path: report.md

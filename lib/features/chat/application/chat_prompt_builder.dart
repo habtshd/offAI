@@ -2,7 +2,39 @@
 class ChatPromptBuilder {
   ChatPromptBuilder._();
 
-  /// Character count is an approximation of token usage, not an exact token count.
+  /// Budget units charged for each non-ASCII UTF-16 unit. Scripts such as
+  /// Ethiopic can take up to three tokens per letter, while English averages
+  /// about four letters per token.
+  static const int _nonAsciiCost = 6;
+
+  /// An empty think block turns off Qwen3's reasoning output, which would
+  /// otherwise use up the short reply limit.
+  static const String assistantPrefix =
+      '<|im_start|>assistant\n<think>\n\n</think>\n\n';
+
+  static int _cost(int codeUnit) => codeUnit < 128 ? 1 : _nonAsciiCost;
+
+  /// Returns the longest ending of [text] that fits in [budget].
+  static String _tailWithin(String text, int budget) {
+    var used = 0;
+    var start = text.length;
+    while (start > 0) {
+      final next = used + _cost(text.codeUnitAt(start - 1));
+      if (next > budget) break;
+      used = next;
+      start--;
+    }
+    // Do not begin with the second half of a surrogate pair.
+    if (start > 0 &&
+        start < text.length &&
+        (text.codeUnitAt(start) & 0xFC00) == 0xDC00) {
+      start++;
+    }
+    return text.substring(start);
+  }
+
+  /// [maxCharacters] counts ASCII characters; other characters cost more. This
+  /// approximates token usage and is not an exact token count.
   static String build(
     List<Map<String, String>> messages, {
     int maxCharacters = 3000,
@@ -34,11 +66,11 @@ class ChatPromptBuilder {
       if (remaining <= overhead) break;
 
       final available = remaining - overhead;
-      final boundedContent = content.length > available
-          ? content.substring(content.length - available)
-          : content;
+      final boundedContent = _tailWithin(content, available);
+      if (boundedContent.isEmpty) break;
       selected.add({'role': role!, 'content': boundedContent});
-      remaining -= prefix.length + boundedContent.length + suffix.length;
+      remaining -= overhead +
+          boundedContent.codeUnits.fold<int>(0, (sum, unit) => sum + _cost(unit));
     }
 
     final prompt = StringBuffer();
@@ -48,7 +80,7 @@ class ChatPromptBuilder {
         ..write(message['content'])
         ..write('<|im_end|>\n');
     }
-    prompt.write('<|im_start|>assistant\n');
+    prompt.write(assistantPrefix);
     return prompt.toString();
   }
 }

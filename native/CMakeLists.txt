@@ -33,4 +33,9 @@ if(BUILD_TESTING AND NOT ANDROID)
   target_link_libraries(offai_native_smoke_test PRIVATE offai_native)
   target_compile_features(offai_native_smoke_test PRIVATE cxx_std_17)
   add_test(NAME offai_native_smoke_test COMMAND offai_native_smoke_test)
+
+  # Needs a real GGUF model, so it is run by hand or by the model-check workflow.
+  add_executable(offai_model_check tests/model_check.cpp)
+  target_link_libraries(offai_model_check PRIVATE offai_native)
+  target_compile_features(offai_model_check PRIVATE cxx_std_17)
 endif()

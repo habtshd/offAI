@@ -118,11 +118,18 @@ int32_t offai_generate_stream(OffAiEngine* engine, const char* prompt,
       engine->last_error = "llama.cpp failed while evaluating the prompt."; return -1;
     }
   }
-  llama_sampler* sampler = llama_sampler_init_greedy();
+  // Qwen3's recommended non-thinking settings. Its model card warns that greedy
+  // decoding can cause endless repetition.
+  llama_sampler* sampler =
+      llama_sampler_chain_init(llama_sampler_chain_default_params());
   if (!sampler) {
     llama_batch_free(batch);
     engine->last_error = "Could not create the token sampler."; return -1;
   }
+  llama_sampler_chain_add(sampler, llama_sampler_init_top_k(20));
+  llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.8f, 1));
+  llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7f));
+  llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
   int32_t written = 0;
   int32_t status = 0;
   for (int32_t i = 0; i < max_tokens; ++i) {
@@ -139,6 +146,8 @@ int32_t offai_generate_stream(OffAiEngine* engine, const char* prompt,
       written += size; output[written] = '\0';
       if (callback) callback(piece, size, user_data);
     }
+    // End the reply cleanly when the context window is full.
+    if (static_cast<uint32_t>(n + i) >= llama_n_ctx(engine->context)) break;
     batch.n_tokens = 1; batch.token[0] = token;
     batch.pos[0] = n + i; batch.n_seq_id[0] = 1;
     batch.seq_id[0][0] = 0; batch.logits[0] = true;
