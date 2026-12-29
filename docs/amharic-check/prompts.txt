@@ -1,9 +1,11 @@
 # One prompt per line. Lines starting with # are ignored.
 What is the capital of Ethiopia?
-Explain in two sentences why the sky is blue.
 ሰላም! እንዴት ነህ?
 የኢትዮጵያ ዋና ከተማ ማን ናት?
 ውሃ ለምን ይፈላል? በአጭሩ አስረዳኝ።
-ከ1 እስከ 5 ያሉትን ቁጥሮች በአማርኛ ጻፍ።
+ከ1 እስከ 5 ያሉትን ቁጥሮች በአማርኛ በፊደል ጻፍ።
 ወደ እንግሊዝኛ ተርጉም፦ ዛሬ ትምህርት ቤት አልሄድኩም ምክንያቱም አሞኝ ነበር።
 Translate to Amharic: The book is on the table.
+ስለ ቡና አጭር አንቀጽ ጻፍልኝ።
+ለፈተና እንዴት ልዘጋጅ? ሦስት ምክሮች ስጠኝ።
+አንድ ገበሬ 12 በጎች ነበሩት። 5 ሸጠ። ስንት ቀሩት?
