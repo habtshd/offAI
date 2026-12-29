@@ -2,6 +2,10 @@
 
 **An Android-first offline AI application built with Flutter.**
 
+[![OffAI demo: internet off, a question in Amharic, and the answer](docs/demo/preview.jpg)](docs/demo/offai-demo.mp4)
+
+**[Watch the 30-second demo](docs/demo/offai-demo.mp4)**, recorded on a real phone in airplane mode. Typing is shown at 3× speed and the answer at 8×.
+
 OffAI aims to make useful general-purpose AI available directly on mobile devices, with an emphasis on efficient local inference and Amharic support.
 
 ## Amharic
@@ -17,7 +21,7 @@ Recent user and assistant turns are included in each Gemma 4 prompt. The prompt 
 OffAI is early and experimental.
 
 - **Working:** chat interface, resumable and verified model download, offline text generation, and Amharic and English replies in automated tests on ARM servers.
-- **Phones:** an early build ran on one phone but took several minutes to reply. A faster build is waiting to be tested, and phone reports are welcome.
+- **Phones:** OffAI has answered in Amharic on one phone in airplane mode. In that recording, the first words took about 9 seconds and two short paragraphs about 65 seconds. Speed still needs work, and phone reports are welcome.
 - **Memory:** the default model used about 4 GB in tests, so phones with little RAM may struggle or fail.
 - **Not built yet:** saved conversations, a stop button, formatted replies, and a choice of models.
 
